@@ -1,7 +1,7 @@
 maintainer="Luca Weiss <luca@lucaweiss.eu>"
 pkgname=firmware-fairphone-fp6
 pkgver=20250606
-pkgrel=5
+pkgrel=6
 pkgdesc="Firmware for The Fairphone (Gen. 6)"
 subpackages="
 	$pkgname-adreno
@@ -9,6 +9,7 @@ subpackages="
 	$pkgname-audio
 	$pkgname-bluetooth
 	$pkgname-cdsp
+	$pkgname-hexagonfs
 	$pkgname-ipa
 	$pkgname-modem
 	$pkgname-vpu
@@ -80,6 +81,17 @@ cdsp() {
 		"$subpkgdir/usr/lib/firmware/qcom/milos/fairphone/fp6/"
 	install -Dm644 "$builddir"/cdsp*.jsn -t \
 		"$subpkgdir/usr/lib/firmware/qcom/milos/fairphone/fp6/"
+}
+
+hexagonfs() {
+	pkgdesc="The Fairphone (Gen. 6) hexagonfs files"
+
+	mkdir -p "$subpkgdir"/usr/share/qcom/milos/Fairphone/
+	cp -r "$builddir"/hexagonfs/ \
+		"$subpkgdir"/usr/share/qcom/milos/Fairphone/fp6
+
+	find "$subpkgdir/usr/share/qcom/milos/Fairphone/fp6/" \
+		-type f -exec chmod 0644 {} \;
 }
 
 ipa() {
