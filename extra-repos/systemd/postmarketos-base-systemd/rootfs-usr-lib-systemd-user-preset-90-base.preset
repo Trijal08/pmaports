@@ -22,6 +22,7 @@ enable clampazzo.path
 enable gnome-clocks.service
 enable gnome-keyring-daemon.service
 enable gnome-keyring-daemon.socket
+enable oo7-daemon.service
 enable sm.puri.Chatty-daemon.service
 
 # xfce4
