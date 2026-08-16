@@ -1,10 +1,10 @@
-# Reference: <https://postmarketos.org/devicepkg>
+# Reference: <https://nura.eco/devicepkg>
 maintainer="Linus Walleij <linusw@kernel.org>"
 pkgname=device-samsung-codina
 pkgdesc="Samsung Galaxy Ace 2"
-pkgver=5
+pkgver=6
 pkgrel=0
-url="https://postmarketos.org"
+url="https://nura.eco"
 license="MIT"
 arch="armv7"
 options="!check !archcheck"
@@ -13,6 +13,7 @@ depends="
 	linux-postmarketos-stericsson
 	mkbootimg
 	postmarketos-base
+	systemd-boot
 "
 makedepends="devicepkg-dev"
 source="
@@ -29,6 +30,6 @@ package() {
 }
 
 sha512sums="
-3bf2ac6837879a006bf1379696d0804fe6d8c02e4ec67d5576a3902fb448dc73d9cd343f5d3ba270fe0bca9e2e901361a89fc8e1a3b7543dfa46fa6224823ce6  deviceinfo
-447fd07a0896a72af0cf69708be98f92311ac9b5c1c75ae8a131bf55be3f2d6a82bedc9b2373bc2589a09b1049ad22f8eff7d6cb012e1759df11e83fada01eb2  kernel-cmdline.conf
+519c5354a7b238c8adc64abf29c1dea651cda1d57c3105a72b322b6ca5a3554219597a086908fc8115148d161ade53910cff6b4cb737c3ed5f378b6118db4616  deviceinfo
+565cd77fe92800220cfaea46835b588abffb623d8506f85d75c8f1b109238d780d63e8cc5f8d562aa02d320f945be483edb5f2fb42d50e233f259a725e7723ec  kernel-cmdline.conf
 "

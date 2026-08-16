@@ -4,7 +4,7 @@ _flavor="postmarketos-stericsson"
 _config="config-$_flavor.armv7"
 pkgname=linux-$_flavor
 pkgver=7.4_rc2
-pkgrel=0
+pkgrel=1
 pkgdesc="Mainline kernel for ST-Ericsson NovaThor devices"
 arch="armv7"
 _carch="arm"
@@ -74,6 +74,6 @@ package() {
 
 sha512sums="
 91bb66b7a387c4b35c21fd9dfeaebae682cf18091bae53d5551374b8e63a5102ef89c30fbd1028f4792b1cf2f5d695e2038d632caf9847e46edbb36ed0e829f4  linux-7.4-rc2.tar.gz
-d60ef1a82d0f809164cd3f63c2663c3f53bece6365572fea17589fd2f801e9b7191243c2f7b816cbb9c9742afd6ff8f4001e20dc931e3699e560670a39fa23e7  config-postmarketos-stericsson.armv7
+85002f706c9aefceaf3e7d594ca3a314ab58edf7e35673fe2b60ad2b0554132cbeaf7201052da09c3a7932f98c782a5ad3120c9e3ad8718fad832eaed7db6b5c  config-postmarketos-stericsson.armv7
 1733c01d617fa6e076a6e93cabc232c879075bfd0d4ebfb20a433150a2a29b023fe64d59c072aea9e217cb055604adfdd5ce70d1cc3e9ec24f738b024e2dd327  0001-dmaengine-ste_dma40-Keep-prepared-descriptors-across.patch
 "

@@ -1,10 +1,10 @@
-# Reference: <https://postmarketos.org/devicepkg>
+# Reference: <https://nura.eco/devicepkg>
 maintainer="Linus Walleij <linusw@kernel.org>"
 pkgname=device-samsung-codina-tmo
 pkgdesc="Samsung Galaxy Exhibit (SGH-T599)"
-pkgver=6
+pkgver=7
 pkgrel=0
-url="https://postmarketos.org"
+url="https://nura.eco"
 license="MIT"
 arch="armv7"
 options="!check !archcheck"
@@ -13,6 +13,7 @@ depends="
 	linux-postmarketos-stericsson
 	mkbootimg
 	postmarketos-base
+	systemd-boot
 	"
 makedepends="devicepkg-dev"
 subpackages="
@@ -48,8 +49,8 @@ phosh() {
 }
 
 sha512sums="
-b73038973a465a303421d02ccfb74dfe2c2b0ace4bd186622f4d0e390ae1fb49a6a18a3b7960ac245332f22f23fcd47c499846906e97439c0c14fdbc1bdd2808  deviceinfo
-447fd07a0896a72af0cf69708be98f92311ac9b5c1c75ae8a131bf55be3f2d6a82bedc9b2373bc2589a09b1049ad22f8eff7d6cb012e1759df11e83fada01eb2  kernel-cmdline.conf
+980fce7803b82bb38874835ae09c9f02f99ac3a08a9ceee05ca609a876a6dfbb1fd02b5e33779c368b8a07186c9eaf38f4ec4818d4be48a9e05d13bda1a45b1e  deviceinfo
+565cd77fe92800220cfaea46835b588abffb623d8506f85d75c8f1b109238d780d63e8cc5f8d562aa02d320f945be483edb5f2fb42d50e233f259a725e7723ec  kernel-cmdline.conf
 685ec71484a932c59f83f1039d4d18a010a5849342e96d9e15ae8ce64374aac15073f9c51d7d9f270c60e70d2ea15c685b8f528cdc40f991b093b9227cba6a48  kwin.sh
 95576332f1ad579d30359df9a3efcc3f478c56688509b5c470a70e8ae41466dbb397fb6db7578b5c54e13795ab8cf869b5c63ba775951817a8bb3d4c682bdfd5  phoc.ini
 "

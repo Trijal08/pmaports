@@ -1,10 +1,10 @@
-# Reference: <https://postmarketos.org/devicepkg>
+# Reference: <https://nura.eco/devicepkg>
 maintainer="Linus Walleij <linusw@kernel.org>"
 pkgname=device-samsung-janice
 pkgdesc="Samsung Galaxy S Advance"
-pkgver=6
+pkgver=7
 pkgrel=0
-url="https://postmarketos.org"
+url="https://nura.eco"
 license="MIT"
 arch="armv7"
 options="!check !archcheck"
@@ -13,6 +13,7 @@ depends="
 	linux-postmarketos-stericsson
 	mkbootimg
 	postmarketos-base
+	systemd-boot
 "
 makedepends="devicepkg-dev"
 subpackages="$pkgname-udev"
@@ -30,6 +31,6 @@ package() {
 }
 
 sha512sums="
-59a78bceb7a319c6cba6cd4edc97e0f6a38c1baf002fafe880e3471c1ac8f9090ec10e896b7dfab39f74867fb5a577b16bb02c03a37c41ca59466436164653a1  deviceinfo
-447fd07a0896a72af0cf69708be98f92311ac9b5c1c75ae8a131bf55be3f2d6a82bedc9b2373bc2589a09b1049ad22f8eff7d6cb012e1759df11e83fada01eb2  kernel-cmdline.conf
+5b604cd75e22112fea57db5148a08189e82a709ea7a0ee8493846965d66e6e5fc023a37bb1a3af9537fe0e886787e731b02d2f484ba3f93639710e137b414340  deviceinfo
+565cd77fe92800220cfaea46835b588abffb623d8506f85d75c8f1b109238d780d63e8cc5f8d562aa02d320f945be483edb5f2fb42d50e233f259a725e7723ec  kernel-cmdline.conf
 "

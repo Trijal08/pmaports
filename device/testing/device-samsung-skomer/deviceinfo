@@ -17,6 +17,7 @@ deviceinfo_screen_height="800"
 deviceinfo_getty="ttyAMA2;115200"
 
 # Bootloader related
+deviceinfo_boot_filesystem="fat32"
 deviceinfo_flash_method="fastboot"
 deviceinfo_generate_bootimg="true"
 deviceinfo_bootimg_dtb_second="true"
