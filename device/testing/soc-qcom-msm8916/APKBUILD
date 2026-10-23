@@ -2,12 +2,13 @@ maintainer="Nikita Travkin <nikita@trvn.ru>"
 pkgname=soc-qcom-msm8916
 pkgdesc="Common package for Qualcomm MSM8916 devices"
 pkgver=27
-pkgrel=0
+pkgrel=1
 url="https://postmarketos.org"
 license="BSD-3-Clause"
 arch="aarch64 armv7"
 options="!check !archcheck !tracedeps pmb:cross-native"
 depends="$pkgname-ucm swclock-offset"
+install="$pkgname-rproc-openrc.post-install"
 subpackages="
 	$pkgname-gpu
 	$pkgname-ucm
@@ -55,7 +56,6 @@ rproc() {
 
 rproc_openrc() {
 	install_if="$pkgname-rproc=$pkgver-r$pkgrel openrc"
-	install="$subpkgname.post-install"
 	replaces="$pkgname-rproc_all_openrc"
 
 	mkdir -p "$subpkgdir"
