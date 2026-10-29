@@ -4,7 +4,7 @@ maintainer=""
 pkgname=device-oneplus-oneplus3t
 pkgdesc="OnePlus 3T"
 pkgver=6
-pkgrel=0
+pkgrel=1
 url="https://postmarketos.org"
 license="MIT"
 arch="aarch64"
@@ -51,7 +51,8 @@ nonfree_firmware() {
 		firmware-oneplus-oneplus3t
 		linux-firmware-ath10k
 		linux-firmware-qca
-		soc-qcom-msm8996-nonfree-firmware
+		linux-firmware-qcom
+		msm-modem
 		"
 
 	mkdir "$subpkgdir"
