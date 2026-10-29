@@ -5,7 +5,7 @@ maintainer=""
 _flavor="postmarketos-qcom-msm8996"
 pkgname=linux-$_flavor
 pkgver=6.19.5
-pkgrel=2
+pkgrel=3
 pkgdesc="Kernel close to mainline with extra patches for Qualcomm MSM8996 devices"
 arch="aarch64"
 _carch="arm64"
@@ -67,5 +67,5 @@ package() {
 }
 sha512sums="
 dd30dd113ad9f0b4ab3771ea655de2becce7ddaf5066d2f860b7bb1eb78573137313191d9da740b152348f9f89894ace2bb94fb195e340f7b6dabedeebbc929f  linux-v6.19.5-msm8996.tar.gz
-bb4de0131a70945b93a2dbc30ab8697c1c2078abc805cc48727e5266b300aa31ebf09230052436a535cc3ce785e1843b668b66bcc4dd27ea94d0049a26b10dec  config-postmarketos-qcom-msm8996.aarch64
+042111971a41af2abc13d12a76ac6665ba7bbfeeb24b0f635bb35c950746f2a8cba6d6b32a50604b949af6023062be78f6050fd8e06d6145b19e0798da346781  config-postmarketos-qcom-msm8996.aarch64
 "
