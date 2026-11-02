@@ -31,9 +31,11 @@ subpackages="
 	$pkgname-kernel-lts:kernel_lts
 	$pkgname-kernel-mainline:kernel_mainline
 "
+# inputplumber: required for gamepad on handheld devices
 _pmb_recommends="
 	firmware-b43xx
 	fwupd
+	inputplumber
 	linux-firmware
 	oem-amd
 	oem-intel
