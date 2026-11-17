@@ -7,7 +7,7 @@ maintainer="Stefan Hansson <newbyte@postmarketos.org>"
 pkgname=phosh
 _pkgver=0.59.0
 pkgver=9999$_pkgver
-pkgrel=2
+pkgrel=3
 pkgdesc="Wayland shell for GNOME on mobile devices"
 # armhf: blocked by gnome-shell-schemas
 arch="all !armhf"
@@ -82,6 +82,7 @@ subpackages="
 	"
 source="https://sources.phosh.mobi/releases/phosh/phosh-${_pkgver/_/.}.tar.xz
 	firefox-esr.patch
+	oo7.patch
 	"
 builddir="$srcdir/$pkgname-${_pkgver/_/.}"
 somask="libphoshsearch.so"
@@ -133,4 +134,5 @@ schemas() {
 sha512sums="
 dbbe0149092f350c7eda01c12a4729c7b36e38ae782ed79adcf30825f8a0bf06efc3b7d40ba1d50e039427fc6ef97dd6663538882cb8e3d1ae426a0e3a9aadac  phosh-0.59.0.tar.xz
 39e21e33c46611a70261152e6ed529b5861eb3199a2734246d210883277628cc8727fae25e044f52fed0c14085f66bea3cd53b4c4daa6f7e4ee9a331994beefc  firefox-esr.patch
+718aafcbb2599336a2edbed6b61d9956f371faa14425e2d09f0c753229707466f1630603cfc998901b6609db8522372f27cf9a21990008e5db08261abea18461  oo7.patch
 "
