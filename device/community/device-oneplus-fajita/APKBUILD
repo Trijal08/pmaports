@@ -2,7 +2,7 @@
 # Co-Maintainer: Matt Panhans <mpanhans@protonmail.com>
 maintainer="Aster Boese <asterboese@mailbox.org>"
 pkgname=device-oneplus-fajita
-pkgver=34
+pkgver=35
 pkgrel=0
 pkgdesc="OnePlus 6T"
 url="https://postmarketos.org"
@@ -13,7 +13,7 @@ depends="
 	firmware-oneplus-sdm845>=9
 	hexagonrpcd>=0.3.2-r3
 	linux-postmarketos-qcom-sdm845
-	mkbootimg
+	mkbootimg-osm0sis
 	postmarketos-base
 	soc-qcom
 	soc-qcom-modem
