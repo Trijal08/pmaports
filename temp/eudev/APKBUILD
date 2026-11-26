@@ -5,7 +5,7 @@ pkgname=eudev
 _pkgver=3.2.14
 pkgver=9999.$_pkgver
 __pkgver=${_pkgver/_pre/-pre}
-pkgrel=7
+pkgrel=8
 pkgdesc="init system agnostic fork of systemd-udev"
 url="https://github.com/eudev-project/eudev"
 arch="all"
@@ -40,6 +40,7 @@ prepare() {
 }
 
 build() {
+	# NOTE: DO NOT set sbindir to any form of sbin as it installs udevadm twice and breaks merge-usr
 	CFLAGS="$CFLAGS -flto=auto" \
 	./configure \
 		--build=$CBUILD \
@@ -50,8 +51,8 @@ build() {
 		--localstatedir=/var \
 		--enable-manpages \
 		--enable-kmod \
-		--bindir=/bin \
-		--sbindir=/sbin
+		--bindir=/usr/bin \
+		--sbindir=/usr/bin
 	make
 }
 
@@ -65,9 +66,6 @@ package() {
 
 	install -Dm755 "$srcdir"/udev-postmount.initd \
 		"$pkgdir"/etc/init.d/udev-postmount
-
-	# Remove illogical symlink
-	rm "$pkgdir"/sbin/udevadm
 
 	# Remove files from -dev and -libs since we cannot provide them without
 	# overriding the systemd provides. Ensure that if these files change on
