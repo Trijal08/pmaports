@@ -5,7 +5,7 @@ pkgname=eudev
 _pkgver=3.2.14
 pkgver=9999.$_pkgver
 __pkgver=${_pkgver/_pre/-pre}
-pkgrel=8
+pkgrel=9
 pkgdesc="init system agnostic fork of systemd-udev"
 url="https://github.com/eudev-project/eudev"
 arch="all"
@@ -78,6 +78,11 @@ package() {
 	rm "$pkgdir"/usr/lib/pkgconfig/libudev.pc
 	rm "$pkgdir"/usr/lib/pkgconfig/udev.pc
 	rm -r "$pkgdir"/usr/include/
+
+	# Nura provides its own udev.conf in /usr/lib/, so remove this one or else it
+	# overrides it. Save hwdb.d first so it can be moved to hwids later.
+	mv "$pkgdir"/etc/udev/hwdb.d "$pkgdir"/usr/lib/udev/hwdb.d
+	rm -r "$pkgdir"/etc/udev
 }
 
 netifnames() {
@@ -108,8 +113,7 @@ hwids() {
 	provides="hwids-udev=$pkgver-r$pkgrel"
 	install_if="hwdata eudev=$pkgver-r$pkgrel"
 
-	mkdir -p "$subpkgdir"/usr/lib/udev
-	mv -v "$pkgdir"/etc/udev/hwdb.d "$subpkgdir"/usr/lib/udev
+	amove usr/lib/udev/hwdb.d
 }
 
 sha512sums="
