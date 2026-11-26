@@ -27,8 +27,7 @@ This phase is to get some extra time for building packages. The branch will be r
       that can be done already.</small>
 
 #### pmbootstrap: adjust config
-- [ ] Update `pmb/config/__init__.py:apk_tools_min_version`. This should be a
-  trivial change, push it directly to main.
+- [ ] Update `pmb/config/__init__.py:apk_tools_min_version`.
 - [ ] (can be done later, at start of test phase) make a new [pmbootstrap
   release](https://wiki.nura.eco/wiki/Pmbootstrap_release) <small>bpo
   uses the main branch, so it will be fine without a release, however users
@@ -42,7 +41,7 @@ This phase is to get some extra time for building packages. The branch will be r
   - Adjust `pmaports.cfg`: Change `supported_arches` to `x86_64,aarch64,armv7`
   - Delete `.ci/build-*` scripts for other arches
     <small>`pmbootstrap ci` reads these</small>
-- [ ] `git push`
+- [ ] Make a merge request
 - [ ] Ensure the branch is protected in the
       [repository settings](https://gitlab.nura.eco/nura/pmaports/-/settings/repository)
 
@@ -53,7 +52,8 @@ This phase is to get some extra time for building packages. The branch will be r
   - [Example](https://gitlab.nura.eco/nura/pmaports/-/commit/c43571ceaf9b8155519bc9fb760bdeccd96e7e9c)
   - Check if you need to set `branch_aports=master` initially if the stable
     branch does not exist yet.
-- [ ] `git push`
+  - `cp channels.cfg /tmp` (so it can be used later before the MR is merged)
+- [ ] Make a merge request
 
 #### pmaports: update os-release / remove packages / aportgen
 - [ ] `git checkout vYY.MM`
@@ -66,14 +66,16 @@ This phase is to get some extra time for building packages. The branch will be r
   - `pmbootstrap config mirrors.pmaports none`
   - `pmbootstrap config mirrors.systemd none`
   - `pmbootstrap checksum postmarketos-base`
-  - `git commit -s` (`Remove packages that we don't have in stable`)
+  - `git commit -s` (`main/postmarketos-base: set version to vYY.MM`)
 - [ ] Remove packages:
   - `cross/*-armhf` and other unsupported arches in cross dir (keep `gcc-x86` and `musl-dev-x86`, `systemd-boot-x86`)
   - `gcc4*` and `gcc6*` from main and cross dirs
   - `device/downstream`, `device/archived`
   - `extra-repos/systemd/postmarketos-repo-nightly`
+  - `git commit -s`  (`Remove packages that we don't have in stable`)
 - [ ] Run `pmbootstrap aportgen` for packages in cross:
-  - `cd cross; PMB_APK_FORCE_MISSING_REPOSITORIES=1 pmbootstrap aportgen musl-* grub-efi-x86`
+  - `cd cross; PMB_CHANNELS_CFG=/tmp/channels.cfg
+    PMB_APK_FORCE_MISSING_REPOSITORIES=1 pmbootstrap aportgen musl-*`
   - `git commit -s` (`cross: regenerate for vYY.MM`)
 - [ ] `git push`
 
@@ -81,7 +83,8 @@ This phase is to get some extra time for building packages. The branch will be r
 - [ ] Add the branch to the
   [bpo](https://gitlab.nura.eco/nura/build-package-orchestrator)
   config in `bpo/config/const/__init__.py:branches` below `branches["main"]`,
-  so it builds with lower priority than main until it's released. Set `ignore_errors` to `True`.
+  so it builds with lower priority than main until it's released. Set
+  `"arches"` to `["x86_64"]` and `"ignore_errors"` to `True`.
 - [ ] Make a merge request, wait until CI passes, merge it (or if you can directly push to main that's also fine since it's a trivial change)
 - [ ] Roll it out/ask somebody who can do that
 - [ ] Restart bpo, it will start building `x86_64` packages
@@ -105,8 +108,6 @@ This phase is to get some extra time for building packages. The branch will be r
   pool](https://gitlab.nura.eco/nura/artwork/-/tree/main/wallpapers/2024)
 - [ ] Make a poll on the wallpapers on mastodon
   ([example](https://fosstodon.org/@postmarketOS/113624366198561582))
-  - Make sure to thank the wallpaper authors (usually dikasp) for the amazing
-    work on the wallpapers
   - Put the names of the wallpapers on top of the wallpapers for easier voting
     and as alt text
   - Create a comment with poll options
@@ -126,12 +127,12 @@ This phase is to get some extra time for building packages. The branch will be r
   ([example](https://gitlab.nura.eco/nura/continuous-testing/upstream-compat/-/merge_requests/10))
 
 #### Adjust release upgrade script
-- [ ] Add the new release to `upgrade.sh` in [postmarketos-release-upgrade](https://gitlab.nura.eco/nura/postmarketos-release-upgrade/)
+- [ ] Add the new release to `upgrade.sh` in [nura-release-upgrade](https://gitlab.nura.eco/nura/nura-release-upgrade/)
 - [ ] Bump `SCRIPT_VERSION`, tag a new release
 - [ ] Package it for edge (make MR), backport it to the new release, but NOT to
   the old release yet (otherwise users may upgrade by accident, without
   realizing that the new version is not out yet!)
-- [ ] Adjust CI of postmarketos-release-upgrade to test the new release too
+- [ ] Adjust CI of nura-release-upgrade to test the new release too
   (`git grep` for the previous release to see what needs to be adjusted)
 
 #### Update the wallpaper
@@ -168,7 +169,7 @@ This phase is to get some extra time for building packages. The branch will be r
   - Tag the testers of each device and UI
   - Ask to verify that the images work as expected
   - Release upgrade script: when coming from the previous release, grab it from
-    main: `wget https://gitlab.nura.eco/nura/postmarketos-release-upgrade/-/raw/main/upgrade.sh`
+    main: `wget https://gitlab.nura.eco/nura/nura-release-upgrade/-/raw/main/upgrade.sh`
 - [ ] Announce the new phase in the testing chat - and ask them to do the
   testing within one week, as in the timeline.
 - Prioritize merging fixes from maintainers (they do the heavy lifting in the
@@ -184,8 +185,6 @@ This phase is to get some extra time for building packages. The branch will be r
 - [ ] Make sure new images are generated *with* the fixes (unless it's a fix
   for something that doesn't impact the experience much and is fine to get with
   the first update after installing)
-- [ ] Announce the new phase in the testing chat, together with the planned
-  date of blog post release (and testing)
 
 #### Write blog post
 - [ ] Write a blog post for the new release in `postmarketos.org.git`:
@@ -193,6 +192,7 @@ This phase is to get some extra time for building packages. The branch will be r
     consistent with it
   - Highlight major changes since the last release
     (see the release notes issue)
+  - Make sure to thank the wallpaper author for the amazing work
   - Mention new devices, and total list of devices
     - Count devices that have their own wiki page as separate device
     - E.g. OnePlus 6, 6T are two devices (two wiki pages), but variants of
@@ -210,27 +210,28 @@ This phase is to get some extra time for building packages. The branch will be r
   - Ask for reviews.
 
 #### Release!
-- [ ] Backport the new postmarketos-release-upgrade version that allows
+- [ ] Backport the new nura-release-upgrade version that allows
   upgrading to the new release, to the previous release (don't do this before
   the release is tested and ready! During the testing phase, we can use
-  postmarketos-release-upgrade from main directly: `wget
-  https://gitlab.nura.eco/nura/postmarketos-release-upgrade/-/raw/main/upgrade.sh`)
+  nura-release-upgrade from main directly: `wget
+  https://gitlab.nura.eco/nura/nura-release-upgrade/-/raw/main/upgrade.sh`)
 - [ ] Add the branch to pkgs.nura.eco
 - [ ] Merge the blog post
-- [ ] Edit channels.cfg, change descriptions:
-  - New release: "Latest release / Recommended for best stability"
-  - Old release: "Old release (supported until YYYY-MM-DD)" (one month from date of the release)
 - [ ] Create a milestone for the next release
 - [ ] Create an issue for the next release notes and attach it to that milestone
-- [ ] Update the [Releases](https://docs.nura.eco/pmaports/main/releases.html) page
-  - Move the new release to the list of active releases, link to the blog post
-  - Update the announcement and title for the release
-  - Add a new upcoming release below
 - [ ] Update
       [Template:Latest stable release](https://wiki.nura.eco/wiki/Template:Latest_stable_release)
       on the wiki with the new version
-- [ ] Update "Default description template for issues" in pmaports (.gitlab dir)
-  - In "On what Nura version did you encounter the issue?", change:
-    - previous release: add " (supported until YYYY-MM-DD)"
-    - add the new release
-- [ ] Put a reminder in recurring-admin-tasks to drop support for the old release
+- [ ] Make a MR to adjust pmaports after the release, like !10184:
+  *  Edit channels.cfg, change descriptions:
+    - New release: "Latest release / Recommended for best stability"
+    - Old release: "Old release (supported until YYYY-MM-DD)" (20YY-01-31 or
+      20YY-07-31, so ~1.5 months after the release)
+  * Update the [Releases](https://docs.nura.eco/pmaports/main/releases.html) page
+    - Move the new release to the list of active releases, link to the blog post
+    - Update the announcement and title for the release
+    - Add a new upcoming release below
+  * Update "Default description template for issues" in pmaports (.gitlab dir)
+    - In "On what Nura version did you encounter the issue?", change:
+      - Previous release: add " (supported until YYYY-MM-DD)"
+      - Move the new release before the old one
