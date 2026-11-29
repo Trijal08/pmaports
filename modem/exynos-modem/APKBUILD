@@ -1,7 +1,7 @@
 # Maintainer: Steffen Deusch <steffen@deusch.me>
 pkgname="exynos-modem"
 pkgver=0.1.0_git20260731
-pkgrel=11
+pkgrel=12
 pkgdesc="Userspace daemon for the Exynos S5300/S5400 modem vendor channels"
 url="https://git.deusch.me/pixel-mainline/exynos-modem"
 arch="aarch64"
@@ -54,6 +54,7 @@ source="
 	device-info-sw-version.patch
 	facility-lock-names-the-app.patch
 	data-profile-roaming-protocol.patch
+	attach-apn-roaming-protocol.patch
 	vendor-databases-move-here-from-modemmanager.patch
 	ims-hidden-menu-identity-parity.patch
 	ims-config-three-pushes-like-stock.patch
@@ -245,6 +246,7 @@ d527b97d00c5d47bb8fa4de06ed7276729f26b97c1bbea0e48071bc139cf09c6f71097e8e3f1d48c
 e819bbe5994d9322cc77fc857ce243fdd01be6a623ae2d4ee9a0bb42b9dbab82fafc03ce5d59e94d8573aaa76b65a79b45ffc6d53f495e618ed0e027eab9806a  device-info-sw-version.patch
 855e031fb296273da1515d3e3e3329d829721c46599b9e13aecc081cb03cea7628f19a54779b660ccbdf94885f22bec8fd1625a3d366274c724eea3bcbb04ae3  facility-lock-names-the-app.patch
 f996fec23a2875ef031ec623e9c2fb574908967167491520614cbde5188e875533cf2039ff8128e9ff13483fb2b3193aa199696a5abaa761cdf299ea0bd3e0d3  data-profile-roaming-protocol.patch
+7816934fe1c806161f3279abdc451a00079a8e123246eb8e63f0b665a165e42482a051f373c15fab77a5a892a187bcca571100e3b8415ed5d49acbb3582ca964  attach-apn-roaming-protocol.patch
 62d47b1ff616ea860a4f694f515c24c2ce023609460057e75e15f0feb14ecc29e518f0d62eb8794e75fd6542fc580f85fad3ebb2e4fff02d38ac3fe70a06ffac  vendor-databases-move-here-from-modemmanager.patch
 2deeeb290fc4bfba97896a8d6cc4855ed96de55abb637855389ba88ac925441cb137bd123fcdd0f62c1452ae50de8c6ffb025f19ac2c26732fea1095f8b9e98c  ims-hidden-menu-identity-parity.patch
 c275853ce0f5b63edacbeaf598e44f5ad8b96b7842803209b8713812d93ddb061263d9790574684572198475045bc0f55edcfae0925b1df1a4cf3946142053e0  ims-config-three-pushes-like-stock.patch
