@@ -2,7 +2,7 @@
 maintainer="Steffen Deusch <steffen@deusch.me>"
 pkgname=modemmanager-samsung-sit
 pkgver=1.25.95_git20260829
-pkgrel=35
+pkgrel=36
 pkgdesc="ModemManager with Samsung SIT modem support"
 url="https://github.com/Trijal08/ModemManager"
 arch="all"
@@ -44,7 +44,7 @@ subpackages="
 	$pkgname-udev
 "
 
-_commit="38ce8762c2ba0eb93365a81c60eeffbc9872dbd8"
+_commit="638395bc8cee63bc590ac4a0a4aa539068982e71"
 source="modemmanager-$_commit.tar.gz::$url/archive/$_commit.tar.gz
 	modemmanager.rules
 	modemmanager.initd
@@ -145,7 +145,7 @@ udev() {
 
 
 sha512sums="
-b429128ca0a80112208cc7af979e65271fc09207bdbd20813b59b3cd4994fde4492abc8b3921b1ebfb8d323aa43f8ff64d4c5ea36683110ba83802d3a54c727f  modemmanager-38ce8762c2ba0eb93365a81c60eeffbc9872dbd8.tar.gz
+73363c52230536bedf94777265e3453ee85771231c580e68faa246b13c21dc977cbe0c05063d5c10e9c4968372713268f1393f3cd783111450c0e6413b21f1b1  modemmanager-638395bc8cee63bc590ac4a0a4aa539068982e71.tar.gz
 f3d8fb295532fee246a8e56ceaee896216796777358cfdc12f195fea7e3690253849fb7ba7587985474c47dbc23ddcadff99af5ca7fa4b06895343df2056fc61  modemmanager.rules
 6e234cebcdec6d1afbca164ee5c13c96f7132ef31231d5c043cc5750ebe99e362a384d0463874b3c1c30799b433e0d3286add03af13c97fa406b4b5d2b78880c  modemmanager.initd
 2aa8283c545504be77a64085045717d706549f3971dd5170a6cc5b441c34cd899e84aff31201cd7afbfcdf093e6971e70af724b3e9792f8e24ec8b1f1b408a0a  zz-debug.conf
