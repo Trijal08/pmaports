@@ -13,10 +13,12 @@ After=dev-gnss0.device
 # up still gets a daemon.
 Wants=dev-wwan0gnss1.device
 After=dev-wwan0gnss1.device
-# Keep retrying for as long as the receiver is there. The daemon exits when the
-# receiver stops answering -- it can stop asserting its SPI ready line, and only
-# a fresh codeload revives it -- so without this systemd would give up after the
-# default five starts and never try again.
+# Keep retrying for as long as the receiver is there. A write whose handshake
+# the receiver does not answer is retried in the daemon now, so this should be
+# rare -- but a receiver that has genuinely stopped asserting its SPI ready
+# line comes back only with a fresh codeload, which means the next CP boot, and
+# without this systemd would give up after the default five starts and never
+# try again.
 StartLimitIntervalSec=0
 
 [Service]
