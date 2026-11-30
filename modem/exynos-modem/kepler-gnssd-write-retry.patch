@@ -1,0 +1,345 @@
+kepler-gnssd: a lost write handshake is not the end of the session
+
+A write to /dev/gnss0 is a two-wire handshake: the driver asserts the
+host-ready line and waits for the receiver to answer on its own line before it
+clocks anything. Both paths in the driver need those same two lines, so a
+write can lose the handshake and come back ETIMEDOUT with the receiver
+perfectly alive. The vendor driver reports the same condition as EBUSY, and
+the vendor's daemon answers it by offering the frame again.
+
+This daemon treated it as fatal instead -- write_chpp() propagated the error
+straight out of run_loop() and the process exited -- which costs the whole
+session for one frame, and costs more than that in practice. Measured on
+tokay: the first session streams for about eighty seconds and then one write
+times out; systemd restarts the daemon ten seconds later, that session gets
+less far, and from the fifth restart the very first frame of the session times
+out. The receiver was alive the whole time -- each new session's opening burst
+still carried the previous one's queued records -- but it had been left
+mid-frame once per restart.
+
+So:
+
+  - Re-offer a frame the receiver would not take, up to four times over about
+    150 ms, which is far longer than an inbound burst takes to drain and still
+    short enough to report a receiver that really has stopped. ETIMEDOUT and
+    EBUSY are the two "not now" answers; EINTR and EAGAIN come along for the
+    ride. ENODEV, EIO and the rest stay fatal.
+
+    The write offset is tracked rather than restarting the frame: a short
+    write has already reached the receiver, and resending those bytes would
+    corrupt the stream.
+
+  - Never spend the session on a sensor batch. The MEMS feed is twenty of
+    every twenty-one writes, so it is where the exposure is, and the frame is
+    worthless anyway: the receiver fuses what arrives, the next batch is 50 ms
+    out, and a resent one would feed the nav engine stale motion. A refused
+    batch is dropped, counted, and reported once per hundred.
+
+  - Bound the sensor backlog. The queues behind the batcher were unbounded, so
+    a stall did not just delay samples -- the next loop iteration emitted every
+    batch that had piled up behind it, several seconds of history in one burst,
+    which is not something a live motion estimate is for. Half a second per
+    sensor is kept and the older samples are dropped.
+
+The driver-side races this tolerates are fixed in the kernel (gnss: kepler:
+share the handshake lines instead of racing for them). This is the half that
+means a handshake lost for any other reason -- or on a kernel without that
+fix -- costs one frame instead of the session.
+
+--- a/crates/kepler-gnssd/src/main.rs
++++ b/crates/kepler-gnssd/src/main.rs
+@@ -48,6 +48,24 @@
+ const DEFAULT_PTY_GROUP: &str = "dialout";
+ const MAX_CLIENT_BACKLOG: usize = 16 * 1024;
+ const SETUP_TIMEOUT: Duration = Duration::from_secs(30);
++/*
++ * How many times a frame is re-offered to the receiver before the session is
++ * given up on, and how long to wait in between.
++ *
++ * A write to the receiver is a two-wire handshake: the driver asserts the
++ * host-ready line and waits for the receiver to answer on its own before it
++ * clocks anything.  That handshake has to share both lines with the inbound
++ * burst path, so a write can lose it and come back ETIMEDOUT with the
++ * receiver perfectly alive -- which is what the vendor driver reports as
++ * EBUSY, and what its daemon answers by offering the frame again.  Treating
++ * one lost handshake as the end of the session instead costs the whole
++ * session: the daemon exits, systemd restarts it ten seconds later, and the
++ * receiver is left mid-frame for the next run to trip over.  Four tries over
++ * ~150 ms is far longer than a burst takes to drain and still short enough
++ * that a receiver which really has stopped answering is reported promptly.
++ */
++const WRITE_TRIES: u32 = 4;
++const WRITE_RETRY: Duration = Duration::from_millis(50);
+ 
+ const USAGE: &str = "\
+ kepler-gnssd -- serve Samsung KEPLER GNSS positions as NMEA
+@@ -509,9 +527,49 @@
+     }
+ }
+ 
++/// Whether a failed write says "not now" rather than "never again".
++///
++/// ETIMEDOUT is the driver's lost-handshake report and EBUSY is the vendor
++/// driver's; EINTR and EAGAIN are the usual pair.  Anything else -- ENODEV
++/// from a receiver that has gone away, EIO -- is terminal and propagates.
++fn write_is_transient(e: &io::Error) -> bool {
++    matches!(
++        e.raw_os_error(),
++        Some(libc::ETIMEDOUT) | Some(libc::EBUSY) | Some(libc::EINTR) | Some(libc::EAGAIN)
++    )
++}
++
++/// Hand one frame to the receiver, re-offering the part it has not taken.
++///
++/// The offset is tracked rather than restarting the frame, because a short
++/// write has already reached the receiver and resending those bytes would
++/// corrupt the stream.
++fn write_frame<W: Write>(dev: &mut W, bytes: &[u8]) -> io::Result<()> {
++    let mut off = 0;
++    let mut tries = 0;
++    while off < bytes.len() {
++        match dev.write(&bytes[off..]) {
++            Ok(0) => return Err(io::Error::from(io::ErrorKind::WriteZero)),
++            Ok(n) => {
++                off += n;
++                tries = 0;
++            }
++            Err(ref e) if write_is_transient(e) => {
++                tries += 1;
++                if tries >= WRITE_TRIES {
++                    return Err(io::Error::from_raw_os_error(e.raw_os_error().unwrap()));
++                }
++                std::thread::sleep(WRITE_RETRY);
++            }
++            Err(e) => return Err(e),
++        }
++    }
++    Ok(())
++}
++
+ fn write_chpp(dev: &mut File, writes: Vec<Vec<u8>>) -> io::Result<()> {
+     for bytes in writes {
+-        dev.write_all(&bytes)?;
++        write_frame(dev, &bytes)?;
+     }
+     Ok(())
+ }
+@@ -846,6 +904,7 @@
+     let mut sensors: Option<mems::Mems> = None;
+     let mut mems_failed = false;
+     let mut mems_sent: u64 = 0;
++    let mut mems_dropped: u64 = 0;
+     let mut cache_saved = false;
+     let mut last_census = Instant::now();
+     while !STOP.load(Ordering::Acquire) {
+@@ -904,8 +963,28 @@
+             if let Some(m) = sensors.as_mut() {
+                 while let Some(body) = m.poll() {
+                     let out = protocol.send_record(mems::MIDSID_MEMS, mems::PROTO_MEMS, &body);
+-                    handle_output(out, chpp, peers, args.verbose)?;
+-                    mems_sent += 1;
++                    /*
++                     * A sensor batch is not worth a session.  The receiver
++                     * fuses whatever arrives and the next batch is 50 ms
++                     * away, so a refused one is dropped -- resending it later
++                     * would feed the nav engine stale motion anyway.  Stop
++                     * offering samples for this iteration and let the poll
++                     * below give the link a moment.
++                     */
++                    match handle_output(out, chpp, peers, args.verbose) {
++                        Ok(()) => mems_sent += 1,
++                        Err(ref e) if write_is_transient(e) => {
++                            mems_dropped += 1;
++                            if mems_dropped % 100 == 1 {
++                                eprintln!(
++                                    "kepler-gnssd: receiver would not take a sensor batch ({e}); \
++                                     {mems_dropped} dropped so far"
++                                );
++                            }
++                            break;
++                        }
++                        Err(e) => return Err(e),
++                    }
+                     // Periodic rather than per-record: at 100 Hz in batches of
+                     // five this is one line every ten seconds.
+                     if args.verbose && mems_sent % 200 == 0 {
+@@ -1190,6 +1269,106 @@
+ mod tests {
+     use super::*;
+ 
++    /// A writer that fails the first `fail` calls with `errno` and then
++    /// accepts everything, recording what it was handed.
++    struct FlakyWriter {
++        fail: u32,
++        errno: i32,
++        taken: Vec<u8>,
++        calls: u32,
++    }
++
++    impl Write for FlakyWriter {
++        fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
++            self.calls += 1;
++            if self.fail > 0 {
++                self.fail -= 1;
++                return Err(io::Error::from_raw_os_error(self.errno));
++            }
++            self.taken.extend_from_slice(buf);
++            Ok(buf.len())
++        }
++        fn flush(&mut self) -> io::Result<()> {
++            Ok(())
++        }
++    }
++
++    #[test]
++    fn a_lost_handshake_is_retried_not_fatal() {
++        let mut w = FlakyWriter {
++            fail: 2,
++            errno: libc::ETIMEDOUT,
++            taken: Vec::new(),
++            calls: 0,
++        };
++        write_frame(&mut w, b"abcd").unwrap();
++        assert_eq!(w.taken, b"abcd");
++        assert_eq!(w.calls, 3);
++    }
++
++    #[test]
++    fn a_receiver_that_never_answers_is_reported() {
++        let mut w = FlakyWriter {
++            fail: u32::MAX,
++            errno: libc::ETIMEDOUT,
++            taken: Vec::new(),
++            calls: 0,
++        };
++        let e = write_frame(&mut w, b"abcd").unwrap_err();
++        assert!(write_is_transient(&e));
++        assert_eq!(w.calls, WRITE_TRIES);
++        assert!(w.taken.is_empty());
++    }
++
++    #[test]
++    fn a_terminal_error_is_not_retried() {
++        let mut w = FlakyWriter {
++            fail: u32::MAX,
++            errno: libc::ENODEV,
++            taken: Vec::new(),
++            calls: 0,
++        };
++        let e = write_frame(&mut w, b"abcd").unwrap_err();
++        assert!(!write_is_transient(&e));
++        assert_eq!(w.calls, 1);
++    }
++
++    /// A short write has already reached the receiver: the retry must carry on
++    /// from the offset rather than resend what it took.
++    #[test]
++    fn a_short_write_resumes_at_the_offset() {
++        struct ShortThenTimeout {
++            step: u32,
++            taken: Vec<u8>,
++        }
++        impl Write for ShortThenTimeout {
++            fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
++                self.step += 1;
++                match self.step {
++                    1 => {
++                        self.taken.extend_from_slice(&buf[..2]);
++                        Ok(2)
++                    }
++                    2 => Err(io::Error::from_raw_os_error(libc::EBUSY)),
++                    _ => {
++                        self.taken.extend_from_slice(buf);
++                        Ok(buf.len())
++                    }
++                }
++            }
++            fn flush(&mut self) -> io::Result<()> {
++                Ok(())
++            }
++        }
++
++        let mut w = ShortThenTimeout {
++            step: 0,
++            taken: Vec::new(),
++        };
++        write_frame(&mut w, b"abcdef").unwrap();
++        assert_eq!(w.taken, b"abcdef");
++    }
++
+     #[test]
+     fn deadlines_are_capped_so_signals_are_observed() {
+         assert_eq!(timeout_ms(None), 1_000);
+--- a/crates/kepler-gnssd/src/mems.rs
++++ b/crates/kepler-gnssd/src/mems.rs
+@@ -52,6 +52,16 @@
+ /// Samples per block in the dominant captured shape.
+ pub const BATCH: usize = 5;
+ 
++/// How many samples per sensor may wait for a batch.
++///
++/// Half a second at 100 Hz.  The feed is a live motion estimate, so a backlog
++/// is not something to catch up on: if the receiver stops taking batches for a
++/// few seconds -- it can refuse one, and a lost write handshake costs five --
++/// the samples that piled up behind the stall describe motion the nav engine
++/// has no use for, and sending the lot afterwards would hand it several
++/// seconds of history in one burst.  Keep the newest and drop the rest.
++const MAX_QUEUED: usize = 10 * BATCH;
++
+ /// 1 g expressed in the receiver's accelerometer unit.
+ const ACCEL_COUNTS_PER_G: f64 = 5120.0;
+ const STANDARD_GRAVITY: f64 = 9.806_65;
+@@ -228,6 +238,14 @@
+     epoch_ns: i64,
+ }
+ 
++/// Keep the newest `MAX_QUEUED` samples and discard the rest. See the
++/// constant for why the old ones are not worth sending.
++fn trim_backlog(q: &mut Vec<Sample>) {
++    if q.len() > MAX_QUEUED {
++        q.drain(..q.len() - MAX_QUEUED);
++    }
++}
++
+ impl Mems {
+     /// Open both sensors at `hz` and anchor timestamps at `epoch_ns`
+     /// (CLOCK_BOOTTIME, matching `in_timestamp`).
+@@ -252,6 +270,8 @@
+     pub fn poll(&mut self) -> Option<Vec<u8>> {
+         self.accel.drain(&mut self.accel_q, self.epoch_ns);
+         self.gyro.drain(&mut self.gyro_q, self.epoch_ns);
++        trim_backlog(&mut self.accel_q);
++        trim_backlog(&mut self.gyro_q);
+         if self.accel_q.len() < BATCH || self.gyro_q.len() < BATCH {
+             return None;
+         }
+@@ -280,6 +300,29 @@
+         assert_eq!(u32::from_le_bytes(r[238..242].try_into().unwrap()), 1);
+     }
+ 
++    #[test]
++    fn a_backlog_keeps_the_newest_samples() {
++        let mut q: Vec<Sample> = (0..MAX_QUEUED as u32 + 7)
++            .map(|i| Sample {
++                x: 0,
++                y: 0,
++                z: 0,
++                ms: i,
++            })
++            .collect();
++        trim_backlog(&mut q);
++        assert_eq!(q.len(), MAX_QUEUED);
++        assert_eq!(q.first().unwrap().ms, 7);
++        assert_eq!(q.last().unwrap().ms, MAX_QUEUED as u32 + 6);
++    }
++
++    #[test]
++    fn a_queue_within_the_bound_is_untouched() {
++        let mut q: Vec<Sample> = vec![Sample::default(); MAX_QUEUED];
++        trim_backlog(&mut q);
++        assert_eq!(q.len(), MAX_QUEUED);
++    }
++
+     /// A sample carries the triple twice and the timestamp at +16.
+     #[test]
+     fn sample_layout() {
