@@ -1,9 +1,9 @@
 #!/bin/sh
 # Prevent accidental use of apk against the the Duranium rootfs by requiring
-# --root to invoke the real apk at /usr/sbin/apk
+# --root to invoke the real apk at /usr/bin/apk.
 
 case "$*" in
-	*--root*) exec /usr/sbin/apk "$@" ;;
+	*--root*) exec /usr/bin/apk "$@" ;;
 esac
 
 echo "ERROR: apk cannot manage packages on an immutable system." >&2

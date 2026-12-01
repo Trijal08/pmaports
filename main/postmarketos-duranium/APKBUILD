@@ -1,12 +1,11 @@
 maintainer="Clayton Craft <clayton@craftyguy.net>"
 pkgname=postmarketos-duranium
-pkgver=31
+pkgver=32
 pkgrel=0
 pkgdesc="Configuration for building and booting immutable postmarketOS images"
 url="https://wiki.postmarketos.org/wiki/Duranium_(Immutable_postmarketOS)"
 # check: no tests
-# fhs: allow installing into /usr/local
-options="!check !fhs"
+options="!check"
 depends="
 	coreutils
 	coldbrew
@@ -44,6 +43,7 @@ subpackages="
 
 _source644="
 	etc/crypttab
+	etc/profile.d/99-duranium-path.sh
 	usr/lib/modprobe.d/no-firmware.conf
 	usr/lib/repart.d/00-esp.conf
 	usr/lib/repart.d/10-usr-verity.conf
@@ -85,10 +85,9 @@ _source644="
 
 _source755="
 	usr/bin/duranium-set-channel
-	etc/profile.d/99-local-bin.sh
+	usr/lib/duranium/apk
 	usr/libexec/duranium/first-boot
 	usr/libexec/duranium/usb-gadget-setup
-	usr/local/sbin/apk
 "
 
 # Avoid filename based checksum conflicts by including the whole path:
@@ -232,9 +231,9 @@ sysext_dev_tools() {
 		;;
 	esac
 
-	# /usr/local/sbin takes precedence over /usr/sbin in PATH, and we want this to
-	# get ahead of the real apk binary
-	amove usr/local/sbin/apk
+	# We set /usr/lib/duranium to take precedence over /usr/bin in PATH, and we
+	# want this to get ahead of the real apk binary
+	amove usr/lib/duranium/apk
 }
 
 sysext_waydroid() {
@@ -260,6 +259,7 @@ plasma() {
 
 sha512sums="
 ac441c8a690b89a92c2d7db37145e54d918bb9838a45cf76d20de82d46848a80477a8035d9cbaa39fb6ea4747c2762789f71736aa11a78e3adcca0c339dc5677  rootfs-etc-crypttab
+f9caabc02dfc9bbaf75c799105bf41b9bcea8ed358b2cdd7859be077638c4d5bad086349e1a56190f8686b6c5af2a88fbe684945fb8a71af0cd89d710c6ef5c1  rootfs-etc-profile.d-99-duranium-path.sh
 88f1a28f6ffffe10391e5c4b9dbfd9f93cd8664876c0653d45180bcb0e6e95814ba78a3275de022430ceebb365e66d691066b7fb66aa92265d7c0a01bfe36cf6  rootfs-usr-lib-modprobe.d-no-firmware.conf
 b0f320f2ea81c29fa9030abac998e725e098c74bb2ffb76ee2711da4c88615ad46a0e5359b98198648879551781580a0128b57a2ef1ca6a3e03448b01f533065  rootfs-usr-lib-repart.d-00-esp.conf
 b2076a208e389605b8c5d3ad7ae2413c70b303a90f94ca7e330cc02b7a2ae6602b78d7b8d95ed22d1326ebcac5549f41c41dd752a259e625e0641b5499800628  rootfs-usr-lib-repart.d-10-usr-verity.conf
@@ -298,9 +298,8 @@ fc4bf2b78e25b3f04add2ef7fbcfe70f24f8a865526ea817252a6bc4585755d40873909c4a1eb37a
 a51fa1cf454169183ff086c70a777eb3d23f2f70c8e75ec27f96d06fd964c354621736901b8a53e42dcf3e5e891ced8c0ea06b793d910fbdff8c5c3bea8dc7b9  rootfs-usr-lib-udev-rules.d-90-udisks-ignore-verity-hack.rules
 3d5b9b7eaa8b245cc61ac406875d6ec4403bd7a6c664775414343e0c96dde83b7812a0b4cc797aa30bc3f3dc61abeb1887894560dec7f04b4a2aef3830b61012  rootfs-usr-share-duranium-f0rmz-firstboot.conf
 619368ffc9dd1fd9c0f662c0bb8f407a6514c8b12611511d715f705874e3be24201b5046e631c476bd70d661ca45576df8fb10aa86cf11a7de9a79289b7a7806  rootfs-usr-bin-duranium-set-channel
-765797421f9123cdcf85e1496d01884cce1c8c304d15369b7eee32a8fc5abcd860dc5856c0d493f1cd3c6ad2a0ccdc4d6ba7d2ae356f0fc824dc16cdb84ebf37  rootfs-etc-profile.d-99-local-bin.sh
+55829836529dc87a16ae6bc1e38ff7b262ea7b2bd91fb85286f528d4079b470429fee8e932b7579248a4f9b9e1f9805e8946fa0b6d9435b16cb06e8f218e6c39  rootfs-usr-lib-duranium-apk
 2b9ed56b379d2392fd00919def8ab0cb1d9c50452bb9a6ce802eb458e41be542dd2f878cdd3c5c86f34fa40c1ee1d9d78a4bb9b9cc9c6e165c1d372fa7e50e35  rootfs-usr-libexec-duranium-first-boot
 9912109374399bf6df4d45c05baff5b3c424e05380b81b2be5b55e28e95f07bda71b5a4f7345a40498c1b11df465a9f4410e740d119ab98543ce28b75c53eb0f  rootfs-usr-libexec-duranium-usb-gadget-setup
-a18931c21df72984f4b09b49b192ecb2ee203caff3303a306633cad03ee2dc4750763d8177ea107e445f64b337233138b963f7755da0dbd8ff3a543f0b64793f  rootfs-usr-local-sbin-apk
 ca5b767d4bbc5857c2282124fee3082fafaca8e735ab2077112060e67a37afdb521c28c81fc3b548f114e857aaa702169ee77fab8b7b37c44b5233c83a94afd4  dev-gpt-auto-root-no-timeout.conf
 "
