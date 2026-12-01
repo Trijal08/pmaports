@@ -1,7 +1,7 @@
 # Co-Maintainer: Achill Gilgenast <achill@achill.org>
 maintainer="Clayton Craft <clayton@craftyguy.net>"
 pkgname=postmarketos-base
-pkgver=81
+pkgver=82
 pkgrel=0
 pkgdesc="Meta package for minimal postmarketOS base"
 url="https://postmarketos.org"
@@ -38,13 +38,13 @@ subpackages="
 	$pkgname-apk:_apk
 	$pkgname-core
 	$pkgname-doas
+	$pkgname-env
 	$pkgname-fwupd
 	$pkgname-mesa
 	$pkgname-nftables
 	$pkgname-nftables-openrc:nftables_openrc
 	$pkgname-nosplash
 	$pkgname-openrc
-	$pkgname-path
 	$pkgname-ssh
 	$pkgname-sudo
 	$pkgname-sudo-rs:sudo_rs
@@ -77,7 +77,7 @@ _source644="
 	etc/issue
 	etc/motd
 	etc/profile.d/00-debuginfod.sh
-	etc/profile.d/pmos-path.sh
+	etc/profile.d/00-pmos-path.sh
 	usr/lib/apk/config
 	usr/lib/os-release
 	usr/lib/kernel-cmdline.d/00-base.conf
@@ -121,8 +121,8 @@ package() {
 	# into this function to work around it.
 	depends="
 		$depends
+		postmarketos-base-env
 		postmarketos-base-init
-		postmarketos-base-path
 		postmarketos-baselayout
 		postmarketos-release
 		"
@@ -280,11 +280,11 @@ openrc() {
 	amove etc/init.d/tmpfs
 }
 
-# The path subpackage exists to move /etc/environment from -base-ui by using
+# The env subpackage exists to move /etc/environment from -base-ui by using
 # replaces, as setting that in the main package would conflict with -base-ui
 # replacing -base as well
-path() {
-	pkgdesc="Configuration files to set the default PATH variable"
+env() {
+	pkgdesc="Configuration file to set default environment variables"
 	# Fail-safe dependency since this is pulled in by default, but we don't
 	# want some upstream dependency chain to change, potentially removing it
 	# and breaking PATH
@@ -293,7 +293,6 @@ path() {
 	replaces="linux-pam postmarketos-base-ui"
 
 	amove etc/environment
-	amove etc/profile.d/pmos-path.sh
 }
 
 baselayout() {
@@ -325,7 +324,7 @@ a96d556cafbb9b94be61a223f6c9174dfc909a432f7bd7899a655b9483f526a713e7e9d89407b545
 e88e8902b893d8ccf8c9ef0551483b74e74464042b9183e3b2a0d4bbf746a3c5dfb3603622e88f1c813d292dbb6a2127bfaa2c1355d8ccea518a2b854d996a2a  rootfs-etc-issue
 8d6bbc98cf2e4928c55c62bb4e1833f22ddfd27e0843b9b6b60f7a102395ac8a7f90d598ad2ae8282bdb59c4b120e81e40dfad020e25abad65809e24fa6232a1  rootfs-etc-motd
 af1083e5c37f2f0d4db8cc2192b3f7cadfa1f539739e0697f357ead4c395fb43d4b1a681ee842e8272e2da8dfad055c8439196fba0db3df83b22637a478f2046  rootfs-etc-profile.d-00-debuginfod.sh
-450bdde6eb64131fa553ce98b5478cbf4003bceabc2e5336c14b5670a31cdb3c600ae85fc760f26cf365e73cc9efedde08296df32c7e70cdca60918eca1d8af9  rootfs-etc-profile.d-pmos-path.sh
+dfb094f08e4bfd5bbd285ef3c503a3df83811c6865c68e944eee182710792edb43014b9a2ef561ceab88500140767d8645e188564aa42d23db7e98f515cbf221  rootfs-etc-profile.d-00-pmos-path.sh
 224d58717f7f95851c91914753f4aefaf8964a2e62350ed898783c295c509cdadd85c325ee00baceb21ff2763ca2f4c7b1478a5638eb7d86836f91336b739376  rootfs-usr-lib-apk-config
 8ed8b030591b3318dbcb68541bb18af3a91104309a0f8b53a72e860face33818114dfc57836a0be9f2be8e45d32c3655d1a2741bc0469757c53444d74bffd01e  rootfs-usr-lib-os-release
 2c251920d837bfef95f1ba5f768cd5365d2efce9f1b6454ceed574a16e04d29b7c8e866a9e811abd4699ce57c73962421a1859799f76c24c157b87b21f9039f3  rootfs-usr-lib-kernel-cmdline.d-00-base.conf
