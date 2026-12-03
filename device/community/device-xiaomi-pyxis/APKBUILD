@@ -1,7 +1,7 @@
 # Reference: <https://nura.eco/devicepkg>
 maintainer="Alicja Michalska <ellyqw@mainlining.org>"
 pkgname=device-xiaomi-pyxis
-pkgver=10
+pkgver=1
 pkgrel=0
 pkgdesc="Xiaomi Mi 9 Lite"
 url="https://postmarketos.org"

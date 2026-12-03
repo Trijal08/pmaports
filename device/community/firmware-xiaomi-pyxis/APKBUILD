@@ -1,7 +1,7 @@
 maintainer="Alicja Michalska <ellyqw@mainlining.org>"
 pkgname=firmware-xiaomi-pyxis
 pkgver=2026.12
-pkgrel=2
+pkgrel=1
 _commit="f2e4f88708b9df12e830766a4554e9e9b246fab0"
 pkgdesc="Proprietary firmware blobs from stock firmware"
 url="https://github.com/ellyq/firmware-mainline-pyxis"
