@@ -1,7 +1,7 @@
 maintainer="WeirdTreeThing <bradyn127@protonmail.com>"
 pkgname=alsa-ucm-conf-cros
-pkgver=0.8
-pkgrel=1
+pkgver=0.9
+pkgrel=0
 pkgdesc="ALSA UCM configuration for Chrome OS devices"
 url="https://github.com/WeirdTreeThing/alsa-ucm-conf-cros"
 arch="noarch"
@@ -18,5 +18,5 @@ package() {
 }
 
 sha512sums="
-d0b012276e4339fffdb464947cbfb5eb12d2702a170c834e062c52ddc40e408e5b7fcc1fccc40dda13ca3a67ddfc046f0ff5fdd283a12b166e80334f3ff326ec  alsa-ucm-conf-cros-0.8.tar.gz
+3ea3ddde365cfcac2b0b31a7d4a2a5bd12371d262cc78a33233638324c4c7a39f5243c1741ddcebcaa386eddc3464adc8b43ed7ec15502ffe9292c9ace30458c  alsa-ucm-conf-cros-0.9.tar.gz
 "
