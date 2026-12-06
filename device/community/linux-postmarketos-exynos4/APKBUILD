@@ -3,8 +3,8 @@
 # Co-Maintainer: knuxify <knuxify@gmail.com>
 maintainer="Stefan Hansson <newbyte@postmarketos.org>"
 pkgname=linux-postmarketos-exynos4
-pkgver=7.1.1
-pkgrel=1
+pkgver=7.4_rc5
+pkgrel=0
 pkgdesc="Mainline kernel fork for Samsung Exynos4 devices"
 arch="armv7"
 _carch="arm"
@@ -34,6 +34,10 @@ makedepends="
 	perl
 	postmarketos-installkernel
 	python3
+	rust
+	rust-bindgen
+	rust-src
+	rustfmt
 	xz
 	zstd
 "
@@ -48,7 +52,6 @@ _tag="v${pkgver//_/-}-exynos4"
 source="
 	$pkgname-$_tag.tar.bz2::$url/-/archive/$_tag/linux-$_tag.tar.bz2
 	$_config
-	0001-libbpf-Fix-UAF-in-strset__add_str.patch
 "
 builddir="$srcdir/linux-$_tag"
 
@@ -78,7 +81,6 @@ package() {
 }
 
 sha512sums="
-b44766295029c7e70cbb6862d3de49704ab3d9b871e7c39d5181311aa26ff514779b441211223c39ed51040d037e17a03e6656d655621622676c3c0c6d338ab3  linux-postmarketos-exynos4-v7.1.1-exynos4.tar.bz2
-5d5e1aeaedea85694803cb4b4ca468146b41cbdcb2b5d266e62697bc4c23ac87968a959edc0842ef84671da0bb0fef60b6092e083d20afda7e42a13742f5cdd0  config-postmarketos-exynos4.armv7
-a75ad54e77870170a1e33bd8ec68bfa64542791f1c9383da6335f0e7f5da14f10e9fe267d58a3ade8e04d7eb3d82e5ca2354b52b2fa0d363c9bb6d5bec860ba8  0001-libbpf-Fix-UAF-in-strset__add_str.patch
+0a1bc0381bde68a98a9b398b4349ca1acf24698ad12671a69cc47fd46f7c19605e3d6dbeb8285e9c7f16678ddd13cc0646a230e4ae82f417e98f3779ae06a126  linux-postmarketos-exynos4-v7.4-rc5-exynos4.tar.bz2
+dcd6c515efe414c15fcd1529912d16337032c30a2b714c7852562a26fb2ab37f054d58960d543938beb5f3a1a8080231dbada46909d113e9181b0bf5f4ad90aa  config-postmarketos-exynos4.armv7
 "
