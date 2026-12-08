@@ -16,6 +16,7 @@ enable systemd-tmpfiles-clean.timer
 enable xdg-user-dirs.service
 enable usb-moded-notify.service
 enable io.github.kolunmi.Bazaar.service
+enable clampazzo.path
 
 # GNOME
 enable gnome-clocks.service
