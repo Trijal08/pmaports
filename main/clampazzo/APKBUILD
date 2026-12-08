@@ -1,0 +1,33 @@
+maintainer="Clayton Craft <clayton@craftyguy.net>"
+pkgname=clampazzo
+pkgver=0.2.0
+pkgrel=0
+pkgdesc="daemon for increasing responsiveness of GUI apps"
+url="https://gitlab.nura.eco/nura/clampazzo"
+arch="all"
+license="GPL-3.0-or-later"
+makedepends="cargo cargo-auditable just"
+subpackages="$pkgname-systemd"
+source="https://gitlab.nura.eco/nura/clampazzo/-/archive/$pkgver/clampazzo-$pkgver.tar.gz"
+options="!check net" # no tests
+
+prepare() {
+	default_prepare
+
+	cargo fetch --target="$CHOST" --locked
+}
+
+build() {
+	cargo auditable build --frozen --release
+}
+
+check() {
+	cargo test --frozen
+}
+
+package() {
+	DESTDIR="$pkgdir" just install
+}
+sha512sums="
+6c66651a70b1cd9ad6752eaca963efa20fcf1dc7d617220bd45b023c3d754ced2cb0372aed63e91ee922496d98e9ee44b04668d5c2b6263addd274f5ec050a02  clampazzo-0.2.0.tar.gz
+"
