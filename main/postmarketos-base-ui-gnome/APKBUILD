@@ -2,8 +2,8 @@
 # Co-Maintainer: Achill Gilgenast <achill@achill.org>
 maintainer="Stefan Hansson <newbyte@postmarketos.org>"
 pkgname=postmarketos-base-ui-gnome
-pkgver=14
-pkgrel=3
+pkgver=15
+pkgrel=0
 pkgdesc="Meta package for shared configuration for GNOME-based UIs"
 url="https://postmarketos.org"
 arch="noarch"
@@ -37,6 +37,7 @@ source="
 options="!check"
 subpackages="
 	$pkgname-openrc
+	$pkgname-systemd
 	gnome-app-provider-gnome-software:gnome_software
 	"
 install="$pkgname-openrc.post-install $pkgname-openrc.post-upgrade"
@@ -130,6 +131,12 @@ bazaar() {
 	provider_priority=90
 	depends="bazaar"
 
+	mkdir -p "$subpkgdir"
+}
+
+systemd() {
+	install_if="$pkgname=$pkgver-r$pkgrel systemd"
+	depends="clampazzo"
 	mkdir -p "$subpkgdir"
 }
 
