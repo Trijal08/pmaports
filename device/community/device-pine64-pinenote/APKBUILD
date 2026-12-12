@@ -1,7 +1,7 @@
 maintainer="Antoine Martin (ayakael) <dev@ayakael.net>"
 pkgname=device-pine64-pinenote
 pkgdesc="Pine64 PineNote"
-pkgver=19
+pkgver=20
 pkgrel=0
 _commit="42cf0c3dc26d6e0b2a32ef5a00e7ca4ae77034c7"
 _swayconfver="v1.1.0"
@@ -89,7 +89,7 @@ package() {
 	devicepkg_package $startdir $pkgname
 
 	install -Dm644 "$builddir"/etc/libinput/local-overrides.quirks \
-		-t "$pkgdir"/etc/libinput
+		-t "$pkgdir"/usr/share/libinput
 
 	# modprobe rules
 	# cd because shellcheck-grep gets confused by usage of etc/modprobe.d
