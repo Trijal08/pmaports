@@ -2,8 +2,8 @@
 # carrying the Samsung SIT, GIPC, AIMS and KEPLER GNSS work.
 # Maintainer: Steffen Deusch <steffen@deusch.me>
 pkgname="exynos-modem"
-pkgver=0.1.0_git20260731
-pkgrel=14
+pkgver=0.1.0_git20261212
+pkgrel=0
 pkgdesc="Userspace daemon for the Exynos S5300/S5400 modem vendor channels"
 url="https://github.com/Trijal08/exynos-modem"
 arch="aarch64"
