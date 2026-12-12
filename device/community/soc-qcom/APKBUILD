@@ -1,7 +1,7 @@
 maintainer="Aelin <aelin@postmarketos.org>"
 pkgname=soc-qcom
 pkgdesc="Common package for Qualcomm devices"
-pkgver=16
+pkgver=17
 pkgrel=0
 url="https://postmarketos.org"
 license="BSD-3-Clause"
@@ -78,7 +78,7 @@ gstreamer_systemd() {
 	replaces="soc-qcom-sdm845-gstreamer-systemd"
 
 	install -Dm644 "$srcdir"/gstreamer.conf \
-		"$subpkgdir"/etc/environment.d/50-soc-qcom-gstreamer.conf
+		"$subpkgdir"/usr/lib/environment.d/50-soc-qcom-gstreamer.conf
 }
 
 modem() {
