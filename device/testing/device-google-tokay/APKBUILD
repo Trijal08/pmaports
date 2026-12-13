@@ -2,12 +2,16 @@ maintainer="Trijal Saha <trijalsaha2012@gmail.com>"
 pkgname=device-google-tokay
 pkgdesc="Google Pixel 9"
 pkgver=1
-pkgrel=1
+pkgrel=3
 url="https://postmarketos.org"
 license="MIT"
 arch="aarch64"
 options="!check !archcheck"
 depends="
+	trusty-userspace
+	qbt-udfps
+	tee-fprintd
+	firmware-google-tokay-fp
 	android-tools
 	linux-postmarketos-zumapro
 	firmware-google-tokay-brcm_a0

@@ -2,12 +2,13 @@ maintainer="Trijal Saha <trijalsaha2012@gmail.com>"
 pkgname=device-google-comet
 pkgdesc="Google Pixel 9 Pro Fold"
 pkgver=1
-pkgrel=0
+pkgrel=1
 url="https://postmarketos.org"
 license="MIT"
 arch="aarch64"
 options="!check !archcheck"
 depends="
+	trusty-userspace
 	android-tools
 	linux-postmarketos-zumapro
 	firmware-google-comet-brcm_a0
