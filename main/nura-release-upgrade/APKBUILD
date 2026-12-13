@@ -1,0 +1,21 @@
+maintainer="Oliver Smith (@ollieparanoid) <ollieparanoid@nura.eco>"
+pkgname=nura-release-upgrade
+pkgver=2.0.0
+pkgrel=0
+pkgdesc="Upgrade from one Nura release to the next one"
+url="https://gitlab.nura.eco/nura/nura-release-upgrade/"
+source="
+	https://gitlab.nura.eco/nura/nura-release-upgrade/-/archive/$pkgver/nura-release-upgrade-$pkgver.tar.bz2
+"
+arch="noarch"
+license="GPL-3.0-or-later"
+options="!check" # No tests
+provides="postmarketos-release-upgrade=$pkgver-r$pkgrel"
+
+package() {
+	install -Dm755 upgrade.sh "$pkgdir"/usr/bin/nura-release-upgrade
+}
+
+sha512sums="
+cf5390046564acd119b73617f12ddc278a86b36bebac3669b4dedd77b0e9df90ae843faa49033bd006d9c8cbdb753adcc2a35dab5b7736f41e67fe9c7571b3bb  nura-release-upgrade-2.0.0.tar.bz2
+"
