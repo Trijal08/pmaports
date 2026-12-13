@@ -1,0 +1,17 @@
+[Unit]
+Description=Qualcomm ultrasonic fingerprint sensor (AOC transducer clock, qfs.app)
+Requires=trusty-userspace.service
+After=trusty-userspace.service
+StartLimitIntervalSec=900
+StartLimitBurst=8
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/qbt-udfps/qbt-udfps-up.sh
+RemainAfterExit=yes
+Restart=on-failure
+RestartSec=15
+TimeoutStartSec=300
+
+[Install]
+WantedBy=multi-user.target
