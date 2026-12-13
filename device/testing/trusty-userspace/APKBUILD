@@ -9,7 +9,9 @@ arch="aarch64"
 license="Apache-2.0"
 # the package these replace brought up the same storage proxy: never run both
 depends="!komodo-fp-native"
-makedepends="cargo rust musl-dev libcap-dev linux-headers make"
+makedepends_build="cargo rust make"
+# rust in the target sysroot: its std is what the cross build links against
+makedepends_host="rust musl-dev libcap-dev linux-headers"
 subpackages="qbt-udfps:_qbt_udfps"
 source="komodo-tee-$_commit.tar.gz::https://github.com/Trijal08/komodo-tee/archive/$_commit.tar.gz
 	trusty-userspace.service
@@ -20,7 +22,7 @@ source="komodo-tee-$_commit.tar.gz::https://github.com/Trijal08/komodo-tee/archi
 	tee-fprintd-qbt-udfps.conf
 	"
 builddir="$srcdir/komodo-tee-$_commit"
-options="!check !tracedeps"
+options="!check !tracedeps pmb:cross-native2"
 
 # trusty-userspace (every Tensor G4 phone): storageproxyd serving Trusty's secure
 # storage (UFS RPMB + the trusty_userdata / trusty_persist partitions), KeyMint
@@ -40,22 +42,58 @@ options="!check !tracedeps"
 #   IDENTIFY=1 qbt-udfps            authenticate (exit status 0 = match)
 #   MGR=list|delete:<id> qbt-udfps  manage enrollments
 
+# Built natively on the build machine (pmb:cross-native2), never under QEMU. Alpine
+# ships no Rust std for foreign targets, so when cross-compiling the target's std is
+# taken from the sysroot's own rust package (same Alpine release as the native
+# compiler - rustc refuses a std built by another version), and cargo links with the
+# cross gcc against the sysroot. pkg-config is pointed at the sysroot by abuild.
+# RUSTFLAGS only reach target crates when a target is set, so proc-macros and build
+# scripts still build for the build machine. abuild skips check() when cross.
+_cargo_cross_env() {
+	[ "$CBUILD" != "$CHOST" ] || return 0
+	local sysroot="$srcdir/rust-target-sysroot" var
+	mkdir -p "$sysroot/lib/rustlib"
+	ln -sfn "$CBUILDROOT/usr/lib/rustlib/$CHOST" "$sysroot/lib/rustlib/$CHOST"
+	var=$(echo "$CHOST" | tr 'a-z-' 'A-Z_')
+	export CARGO_BUILD_TARGET="$CHOST"
+	export "CARGO_TARGET_${var}_LINKER=${CHOST}-gcc"
+	export RUSTFLAGS="--sysroot=$sysroot -C link-arg=--sysroot=$CBUILDROOT"
+	export PKG_CONFIG_ALLOW_CROSS=1
+}
+
+# cargo's output dir: target/<triple>/release when cross-compiling
+_cargo_out() {
+	if [ "$CBUILD" != "$CHOST" ]; then
+		echo "target/$CHOST/release"
+	else
+		echo "target/release"
+	fi
+}
+
 prepare() {
 	default_prepare
+	_cargo_cross_env
 	cargo fetch --locked
 }
 
 build() {
+	_cargo_cross_env
 	cargo build --release --frozen
-	make -C storageproxyd-musl
+	# the Makefile sets its own CFLAGS, so hand the sysroot over with CC
+	if [ "$CBUILD" != "$CHOST" ]; then
+		make -C storageproxyd-musl CC="$CC --sysroot=$CBUILDROOT"
+	else
+		make -C storageproxyd-musl
+	fi
 }
 
 package() {
+	local out="$(_cargo_out)"
 	local d="$pkgdir"/usr/lib/trusty-userspace
 	install -Dm755 storageproxyd-musl/storageproxyd "$d"/storageproxyd
-	install -Dm755 target/release/keymint-probe "$d"/keymint-probe
-	install -Dm755 target/release/apploader-probe "$d"/apploader-probe
-	install -Dm755 target/release/gatekeeper-probe "$d"/gatekeeper-probe
+	install -Dm755 "$out"/keymint-probe "$d"/keymint-probe
+	install -Dm755 "$out"/apploader-probe "$d"/apploader-probe
+	install -Dm755 "$out"/gatekeeper-probe "$d"/gatekeeper-probe
 	install -Dm755 trusty-up.sh "$d"/trusty-up.sh
 
 	install -Dm644 "$srcdir"/trusty-userspace.service \
@@ -69,9 +107,10 @@ _qbt_udfps() {
 	pkgdesc="Qualcomm ultrasonic under-display fingerprint stack (Pixel 9 / 9 Pro / 9 Pro XL)"
 	depends="trusty-userspace !komodo-fp-native"
 
+	local out="$builddir/$(_cargo_out)"
 	local d="$subpkgdir"/usr/lib/qbt-udfps
-	install -Dm755 "$builddir"/target/release/enroll "$d"/qbt-udfps
-	install -Dm755 "$builddir"/target/release/bridge "$d"/qbt-udfps-bridge
+	install -Dm755 "$out"/enroll "$d"/qbt-udfps
+	install -Dm755 "$out"/bridge "$d"/qbt-udfps-bridge
 	install -Dm755 "$builddir"/qbt-udfps-up.sh "$d"/qbt-udfps-up.sh
 
 	local s="$subpkgdir"/usr/lib/systemd/system
