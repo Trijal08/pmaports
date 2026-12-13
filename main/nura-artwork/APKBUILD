@@ -1,0 +1,128 @@
+maintainer="Oliver Smith (@ollieparanoid) <ollieparanoid@nura.eco>"
+pkgname=nura-artwork
+pkgver=26.12
+pkgrel=0
+_commit="9cf3223e25f053c66e9a49abb85af17ff77bf454"
+pkgdesc="Meta package for Nura artwork"
+url="https://gitlab.nura.eco/nura/artwork"
+arch="noarch"
+license="CC-BY-SA-4.0"
+# Only pull the current wallpaper
+_year=2026
+_wallpaper="blossom"
+_resolution="2000x2000"
+source="$_wallpaper-light.png::https://gitlab.nura.eco/nura/artwork/-/raw/$_commit/wallpapers/$_year/$_wallpaper/contents/images/$_resolution.png
+	$_wallpaper-dark.png::https://gitlab.nura.eco/nura/artwork/-/raw/$_commit/wallpapers/$_year/$_wallpaper/contents/images_dark/$_resolution.png
+	$_wallpaper-metadata.json::https://gitlab.nura.eco/nura/artwork/-/raw/$_commit/wallpapers/$_year/$_wallpaper/metadata.json
+	https://gitlab.nura.eco/nura/artwork/-/raw/$_commit/logo/logo.svg
+	https://gitlab.nura.eco/nura/artwork/-/raw/$_commit/logo/logo-phone.svg
+	https://gitlab.nura.eco/nura/artwork/-/raw/$_commit/logo/logo_monochrome.svg
+	10_nura-wallpaper.gschema.override
+	nura-gnome.xml
+	set-plasma-wallpaper.desktop
+	set-plasma-wallpaper.sh
+	"
+subpackages="
+	$pkgname-wallpapers
+	$pkgname-wallpapers-gnome:wallpapers_gnome
+	$pkgname-wallpapers-plasma:wallpapers_plasma
+	$pkgname-icons
+	"
+makedepends_build="
+	imagemagick
+	imagemagick-jpeg
+	"
+options="!check pmb:cross-native2"
+
+package() {
+	mkdir -p "$pkgdir"/usr/share/wallpapers/nura/contents/images
+	mkdir -p "$pkgdir"/usr/share/wallpapers/nura/contents/images_dark
+
+	# To avoid complexity, we only package the most recent wallpaper.
+	# Checklist for changing the wallpaper:
+	# - Add the new wallpaper here: https://nura.eco/wallpapers
+	# - Adjust the path in the "cp" line below
+	# - If paths inside the wallpaper dir (e.g. 2024/meadow) are different,
+	#   then adjust them here:
+	#     - nura.jpg symlink/conversion below
+	#     - nura-gnome.xml
+	#     - 10_nura-wallpaper.gschema.override
+	install -Dm644 "$srcdir"/"$_wallpaper"-light.png \
+		"$pkgdir"/usr/share/wallpapers/nura/contents/images/"$_resolution".png
+	install -Dm644 "$srcdir"/"$_wallpaper"-dark.png \
+		"$pkgdir"/usr/share/wallpapers/nura/contents/images_dark/"$_resolution".png
+	install -Dm644 "$srcdir"/"$_wallpaper"-metadata.json \
+		"$pkgdir"/usr/share/wallpapers/nura/metadata.json
+
+	# /usr/share/wallpapers/nura.jpg should always point to the current
+	# wallpaper so we don't break configs
+	magick "$pkgdir"/usr/share/wallpapers/nura/contents/images/"$_resolution".png \
+		-format jpeg \
+		"$pkgdir"/usr/share/wallpapers/nura.jpg
+
+	# Compat symlink with the old distro name
+	ln -s nura.jpg "$pkgdir"/usr/share/wallpapers/postmarketos.jpg
+
+	# GNOME configuration
+	install -Dm644 "$srcdir"/nura-gnome.xml \
+		-t "$pkgdir"/usr/share/gnome-background-properties/
+	install -Dm644 "$srcdir"/10_nura-wallpaper.gschema.override \
+		-t "$pkgdir"/usr/share/glib-2.0/schemas
+
+	# Plasma configuration
+	install -Dm755 "$srcdir"/set-plasma-wallpaper.sh \
+		-t "$pkgdir"/usr/libexec/nura
+
+	install -Dm644 "$srcdir"/set-plasma-wallpaper.desktop \
+		-t "$pkgdir"/etc/skel/.config/autostart
+
+	# icons
+	install -Dm644 "$srcdir"/logo.svg \
+		"$pkgdir"/usr/share/pixmaps/nura-logo.svg
+	install -Dm644 "$srcdir"/logo-phone.svg \
+		"$pkgdir"/usr/share/pixmaps/nura-logo-phone.svg
+	install -Dm644 "$srcdir"/logo_monochrome.svg \
+		"$pkgdir"/usr/share/pixmaps/nura-logo-monochrome.svg
+}
+
+wallpapers() {
+	pkgdesc="Wallpapers for Nura"
+
+	amove usr/share/wallpapers
+}
+
+wallpapers_gnome() {
+	pkgdesc="Wallpaper configuration for GNOME-based UIs"
+	replaces="postmarketos-base-ui-gnome-wallpaper-pmos"
+	install_if="nura-artwork-wallpapers=$pkgver-r$pkgrel postmarketos-base-ui-gnome"
+
+	amove usr/share/gnome-background-properties
+	amove usr/share/glib-2.0/schemas
+}
+
+wallpapers_plasma() {
+	pkgdesc="Wallpaper configuration for Plasma-based UIs"
+	install_if="nura-artwork-wallpapers=$pkgver-r$pkgrel postmarketos-base-ui-plasma"
+
+	amove usr/libexec/nura
+	amove etc/skel/.config/autostart
+}
+
+icons() {
+	pkgdesc="Icons for Nura"
+
+	amove usr/share/pixmaps
+}
+
+sha512sums="
+6c755cfa9c07d6e05d944ba79852daa7569e85a2f93989dfb17988c211f693c86130839ce7fbddc52e6217e8bd21e379fb6e6dee3ed9d944dcf686833ca1dc90  blossom-light.png
+5ce72a48c1a2767fe32ec7d1d663a257ec6c2908b7aa5a120e59c7cfc1f24538da2630a33da1acd932154c62cc1f13af702cb4d80e959e824dfa1fe87c7e3b9f  blossom-dark.png
+6fdeb0617662eff40f751ee7b75c12096a3a6e77051c58e987b5871a72991af2bbd63f9bd233ebac6d15c1944c44a389c9aa08effb493c8f8242fe566273b63f  blossom-metadata.json
+eba184b2649ecf3e3b1f16cc6f702c35a3f91eb42599c3d7e9103ec38828662ed370787ddc1f64b412ab5d6108f710a39646cb8336da01b14099d2e2d28c774e  logo.svg
+5d9cf306e6c200c2fd6edf46db9595611b7ed6b24cc82a658d120a5ede88b28a83af55942301afe26d99e952a62d6563a06772769dc1f3f5898b87b93e7cf946  logo-phone.svg
+fa6bb337e122129ae05bc97dbae4d08e29c43ca775a67a6c4d789673b866293313f6d87668380cc9c12326f355358bde64a596333f324c2330dafca2e4e9557e  logo_monochrome.svg
+586be1f9cc5ffbae1c6e18b94d9a8b21ef5434eb07b0c465ed660c858b5ff3e0127350f1052497f4210650010de39497b600af741db76d74d7d28a8a627b0fd5  10_nura-wallpaper.gschema.override
+7635a9dd969643d7d26847c8a5dbac675f039bb9938a48e8f26acea7474b61a3a2ebf828fe753a899ea592f0fff0d93c120b0c78efb1400470f0dec148098a60  nura-gnome.xml
+ea35fc59f9fdf4788d5a181655d7a7e49146a1f9edc00b3821b7b51662136531557f8121e0d12d435eac65f77382f104d465443b64584390a60948a1699a3537  set-plasma-wallpaper.desktop
+3e5d6e5b0094260399a066b11347b7e99dec538a044cdb2eb67791b4263e99d47c5e4b6d4af79cf2b16d3abc085ac7a05de03003b725dab6993276ee837df849  set-plasma-wallpaper.sh
+"

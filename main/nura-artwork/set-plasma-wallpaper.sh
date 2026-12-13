@@ -1,9 +1,9 @@
 #!/bin/sh
-# Set the postmarketOS wallpaper in Plasma based UIs. Replace this hack when we
-# have a cleaner method: https://bugs.kde.org/show_bug.cgi?id=487816
+# Set the Nura wallpaper in Plasma based UIs. Replace this hack when we have a
+# cleaner method: https://bugs.kde.org/show_bug.cgi?id=487816
 
-MARKER=~/.local/state/postmarketos/plasma-wallpaper-has-been-set
-WALLPAPER_PATH="/usr/share/wallpapers/postmarketos"
+MARKER=~/.local/state/nura/plasma-wallpaper-has-been-set
+WALLPAPER_PATH="/usr/share/wallpapers/nura"
 
 # Only run this script in Plasma sessions. This variable is set in in both
 # Plasma Desktop and Plasma Mobile (unlike e.g. XDG_DESKTOP_SESSION).

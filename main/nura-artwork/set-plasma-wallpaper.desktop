@@ -1,0 +1,5 @@
+[Desktop Entry]
+Exec=/usr/libexec/nura/set-plasma-wallpaper.sh
+Name=Set Nura wallpaper for Plasma
+Terminal=False
+Type=Application
