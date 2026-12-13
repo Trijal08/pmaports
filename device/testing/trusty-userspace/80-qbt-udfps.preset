@@ -1,0 +1,3 @@
+# Bring the ultrasonic fingerprint sensor and its tee-fprintd bridge up at boot.
+enable qbt-udfps.service
+enable qbt-udfps-bridge.service
