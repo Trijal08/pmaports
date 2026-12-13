@@ -4,7 +4,7 @@ pkgname=postmarketos-ui-xfce4
 # note: pkgver of this UI pkg doesn't follow normal conventions for UI pkgs, the
 # version below is a tagged version in a different repo
 pkgver=0.6.0
-pkgrel=7
+pkgrel=8
 pkgdesc="(X11) Lightweight desktop (stylus recommended)"
 url="https://gitlab.postmarketos.org/postmarketOS/xfce4-phone"
 arch="noarch"
@@ -36,7 +36,7 @@ _pmb_recommends="
 	network-manager-applet
 	pavucontrol
 	pm-utils
-	postmarketos-artwork-wallpapers
+	nura-artwork-wallpapers
 	xfce4-notifyd
 	xfce4-pulseaudio-plugin
 	xfce4-screensaver

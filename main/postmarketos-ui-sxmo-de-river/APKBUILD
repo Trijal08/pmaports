@@ -5,7 +5,7 @@
 maintainer="Willow Barraco <contact@willowbarraco.fr>"
 pkgname=postmarketos-ui-sxmo-de-river
 pkgver=1.19.0 # Bump this so the file names in bpo are correct
-pkgrel=0
+pkgrel=1
 pkgdesc="Simple Mobile: Mobile environment based on SXMO and running on river"
 url="http://sr.ht/~mil/Sxmo"
 # zig and river are only available for these arches
@@ -39,7 +39,7 @@ _pmb_recommends="
 	adwaita-icon-theme
 	clickclack
 	imv
-	postmarketos-artwork-wallpapers
+	nura-artwork-wallpapers
 	ttyescape
 	"
 provides="postmarketos-ui-sxmo"

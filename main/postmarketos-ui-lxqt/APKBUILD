@@ -4,7 +4,7 @@ pkgname=postmarketos-ui-lxqt
 # note: pkgver of this UI pkg doesn't follow normal conventions for UI pkgs, the
 # version below is a tagged version in a different repo
 pkgver=0.4
-pkgrel=5
+pkgrel=6
 pkgdesc="(X11) Lightweight Qt Desktop Environment (stylus recommended)"
 url="https://lxqt-project.org/"
 # armhf: lxqt-desktop not available
@@ -42,7 +42,7 @@ _pmb_recommends="
 	paper-icon-theme
 	pavucontrol-qt
 	pm-utils
-	postmarketos-artwork-wallpapers
+	nura-artwork-wallpapers
 	qps
 	screengrab
 	unclutter-xfixes

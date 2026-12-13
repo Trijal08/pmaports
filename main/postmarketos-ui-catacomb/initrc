@@ -75,7 +75,7 @@ swayidle -w \
         kill \$!" &
 
 # Set default background
-tabula -i /usr/share/wallpapers/postmarketos.jpg &
+tabula -i /usr/share/wallpapers/nura.jpg &
 
 # Spawn background apps
 $wvkbd --hidden --auto &

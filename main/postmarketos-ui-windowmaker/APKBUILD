@@ -2,14 +2,14 @@
 maintainer="Ferass El Hafidi <funderscore@postmarketos.org>"
 pkgname=postmarketos-ui-windowmaker
 pkgver=2
-pkgrel=0
+pkgrel=1
 pkgdesc="(X11) Window manager inspired by the NeXTSTEP user interface (stylus recommended)"
 url="https://www.windowmaker.org/"
 arch="noarch"
 license="GPL-3.0-or-later"
 depends="
 	mesa-egl
-	postmarketos-artwork-wallpapers
+	nura-artwork-wallpapers
 	postmarketos-base-ui
 	postmarketos-base-ui-audio
 	postmarketos-base-ui-networkmanager

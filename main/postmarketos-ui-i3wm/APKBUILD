@@ -2,7 +2,7 @@
 maintainer="Achill Gilgenast <achill@achill.org>"
 pkgname=postmarketos-ui-i3wm
 pkgver=4
-pkgrel=0
+pkgrel=1
 pkgdesc="(X11) Tiling WM (keyboard required)"
 url="https://i3wm.org"
 # riscv64 has very unstable builders
@@ -16,7 +16,7 @@ depends="
 	i3wm
 	mesa-egl
 	polkit-elogind
-	postmarketos-artwork-wallpapers
+	nura-artwork-wallpapers
 	postmarketos-base-ui
 	postmarketos-base-ui-audio
 	postmarketos-base-ui-networkmanager

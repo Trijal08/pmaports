@@ -2,7 +2,7 @@
 maintainer="Jakko <jahau@rocketmail.com>"
 pkgname=postmarketos-ui-mate
 pkgver=13
-pkgrel=0
+pkgrel=1
 pkgdesc="(X11) MATE Desktop Environment, fork of GNOME2 (stylus recommended)"
 url="http://mate-desktop.org/"
 arch="noarch"
@@ -22,7 +22,7 @@ depends="
 	postmarketos-base-ui
 	postmarketos-base-ui-audio
 	postmarketos-base-ui-networkmanager
-	postmarketos-artwork-wallpapers
+	nura-artwork-wallpapers
 	slick-greeter
 	unclutter-xfixes
 	xorg-server

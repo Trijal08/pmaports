@@ -2,7 +2,7 @@
 maintainer="Oliver Smith <ollieparanoid@postmarketos.org>"
 pkgname=postmarketos-ui-sway
 pkgver=5
-pkgrel=0
+pkgrel=1
 pkgdesc="(Wayland) Tiling WM, drop-in replacement for i3wm"
 url="https://postmarketos.org"
 arch="noarch"
@@ -24,7 +24,7 @@ depends="
 _pmb_recommends="
 	bemenu
 	foot
-	postmarketos-artwork-wallpapers
+	nura-artwork-wallpapers
 	swayidle
 	swaylock
 	xwayland

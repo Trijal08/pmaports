@@ -1,7 +1,7 @@
 maintainer="Luca Weiss <luca@lucaweiss.eu>"
 pkgname=postmarketos-ui-lomiri
 pkgver=5
-pkgrel=0
+pkgrel=1
 pkgdesc="(Wayland) The convergent desktop environment (Experimental)"
 url="https://lomiri.com/"
 # ppc64le: Missing lomiri-weather-app
@@ -17,7 +17,7 @@ depends="
 	lomiri-notifications
 	lomiri-system-settings
 	polkit-elogind
-	postmarketos-artwork-wallpapers-gnome
+	nura-artwork-wallpapers-gnome
 	postmarketos-base-ui
 	postmarketos-base-ui-audio
 	postmarketos-base-ui-networkmanager
@@ -48,7 +48,7 @@ _pmb_recommends="
 	lomiri-weather-app
 	maliit-keyboard
 	morph-browser
-	postmarketos-artwork-wallpapers
+	nura-artwork-wallpapers
 	ttyescape
 	xdg-user-dirs
 	yaru-icon-theme

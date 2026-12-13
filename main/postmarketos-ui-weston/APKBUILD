@@ -2,7 +2,7 @@
 maintainer="Bart Ribbers <bribbers@disroot.org>"
 pkgname=postmarketos-ui-weston
 pkgver=7
-pkgrel=0
+pkgrel=1
 pkgdesc="(Wayland) Reference compositor (demo, not a phone interface)"
 url="https://postmarketos.org"
 arch="noarch"
@@ -21,7 +21,7 @@ depends="
 	xorg-server
 	"
 _pmb_recommends="htop
-	postmarketos-artwork-wallpapers
+	nura-artwork-wallpapers
 	postmarketos-demos
 	weston-clients
 	weston-terminal

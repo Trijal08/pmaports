@@ -2,7 +2,7 @@
 maintainer="Aster Boese <asterboese@mailbox.org>"
 pkgname=postmarketos-ui-niri
 pkgver=3
-pkgrel=0
+pkgrel=1
 pkgdesc="(Wayland) A scrollable-tiling compositor (DOES NOT RUN WITHOUT HW ACCELERATION!)"
 url="https://postmarketos.org"
 # Blocked by niri
@@ -23,7 +23,7 @@ _pmb_recommends="
 	dmenu
 	foot
 	greetd-wlgreet
-	postmarketos-artwork-wallpapers
+	nura-artwork-wallpapers
 	swaybg
 	swayidle
 	swaylock

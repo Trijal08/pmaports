@@ -2,7 +2,7 @@
 maintainer="Clayton Craft <clayton@craftyguy.net>"
 pkgname=postmarketos-ui-cosmic
 pkgver=6
-pkgrel=1
+pkgrel=2
 pkgdesc="COSMIC Desktop Environment from System76"
 url="https://system76.com/cosmic/"
 # Only tested on these archs.
@@ -48,7 +48,7 @@ _pmb_recommends="
 	gvfs-full
 	papers
 	pinentry-gnome
-	postmarketos-artwork-wallpapers
+	nura-artwork-wallpapers
 	tuned-ppd
 "
 source="

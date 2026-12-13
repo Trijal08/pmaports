@@ -3,7 +3,7 @@ pkgname=m1n1-apple-idevice
 _pkgname=m1n1
 pkgver=1.5.0_git20260208
 _commit="bd117d710e1c88a2cba45d47a030334bf74f212e"
-pkgrel=0
+pkgrel=1
 pkgdesc="m1n1 bootloader for Apple Generic iDevice"
 url="https://github.com/HoolockLinux/m1n1"
 arch="aarch64"
@@ -11,7 +11,7 @@ license="MIT"
 makedepends="
 	inkscape
 	imagemagick
-	postmarketos-artwork-icons
+	nura-artwork-icons
 	rustup
 	"
 checkdepends="
@@ -41,7 +41,7 @@ prepare() {
 	rm -r "$builddir"/data/bootlogo*
 
 	inkscape -w 48 -h 48 \
-		/usr/share/pixmaps/postmarketos-logo.svg \
+		/usr/share/pixmaps/nura-logo.svg \
 		-o "$builddir"/data/bootlogo_48.png
 	magick "$builddir"/data/bootlogo_48.png \
 		-background black \
@@ -49,7 +49,7 @@ prepare() {
 		rgba:"$builddir"/data/bootlogo_48.bin
 
 	inkscape -w 128 -h 128 \
-		/usr/share/pixmaps/postmarketos-logo.svg \
+		/usr/share/pixmaps/nura-logo.svg \
 		-o "$builddir"/data/bootlogo_128.png
 	magick "$builddir"/data/bootlogo_128.png \
 		-background black \
@@ -57,7 +57,7 @@ prepare() {
 		rgba:"$builddir"/data/bootlogo_128.bin
 
 	inkscape -w 256 -h 256 \
-		/usr/share/pixmaps/postmarketos-logo.svg \
+		/usr/share/pixmaps/nura-logo.svg \
 		-o "$builddir"/data/bootlogo_256.png
 	magick "$builddir"/data/bootlogo_256.png \
 		-background black \

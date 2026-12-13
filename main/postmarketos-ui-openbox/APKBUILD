@@ -2,7 +2,7 @@
 maintainer="hexaheximal <hexaheximal@proton.me>"
 pkgname=postmarketos-ui-openbox
 pkgver=2
-pkgrel=0
+pkgrel=1
 pkgdesc="(X11) A highly configurable and lightweight X11 window manager (keyboard required)"
 url="https://openbox.org/"
 arch="noarch"
@@ -17,7 +17,7 @@ depends="
 	postmarketos-base-ui
 	postmarketos-base-ui-audio
 	postmarketos-base-ui-networkmanager
-	postmarketos-artwork-wallpapers
+	nura-artwork-wallpapers
 	xterm
 	xorg-server
 	"
