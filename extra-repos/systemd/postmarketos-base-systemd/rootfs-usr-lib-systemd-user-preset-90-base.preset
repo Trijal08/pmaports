@@ -18,6 +18,7 @@ enable usb-moded-notify.service
 enable io.github.kolunmi.Bazaar.service
 
 # GNOME
+enable gnome-clocks.service
 enable gnome-keyring-daemon.service
 enable gnome-keyring-daemon.socket
 enable sm.puri.Chatty-daemon.service
