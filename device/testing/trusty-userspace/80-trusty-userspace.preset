@@ -1,0 +1,2 @@
+# Bring the Trusty TEE userspace up at boot.
+enable trusty-userspace.service
