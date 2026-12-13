@@ -1,11 +1,11 @@
 # Reference: <https://postmarketos.org/vendorkernel>
 maintainer="Alistair Francis <alistair@alistair23.me>"
 pkgname=linux-purism-librem5
-pkgver=6.18.56
+pkgver=7.3.8
 pkgrel=0
 _purismrel=1
 _purismver=${pkgver}pureos$_purismrel
-_commit=6d61fb083664f71ce1b578fae39308c58c0246c8
+_commit="0ae6858081d94c49bdbbcb113937405227ba73d8"
 pkgdesc="Purism Librem 5 phone kernel fork"
 arch="aarch64"
 _carch="arm64"
@@ -30,6 +30,10 @@ makedepends="
 	perl
 	postmarketos-installkernel
 	python3
+	rust
+	rust-bindgen
+	rust-src
+	rustfmt
 	zstd
 	"
 
@@ -70,6 +74,6 @@ package() {
 }
 
 sha512sums="
-0e94696984d51dbd9d97afceb671af139d62119de81af350ce39fe47dd8198446cb573c661d554b7b62097275ab7739afd19f9bc0d0ae55ccbba4810c026b357  linux-purism-librem5-6.18.56pureos1.tar.gz
-6612dc4f9ea747810127304f3947d69471017937fbaf8618c173963af1cf2abc8fab1de611aa62faf9dd93735cd1b892e463fbca17f87e529091528646e4d376  config-purism-librem5.aarch64
+f18974348b889c799081e29fc5dabcf7cb9dc45c1ddaa523bed68ec2799ef0edf4994f3db84853774609a726683bc3770a86cf1fd1b9c7ee9a6b6a9753aa5c8f  linux-purism-librem5-7.3.8pureos1.tar.gz
+3e1b1589a1c215f9ea20c211690b2b6cb32255cb9b3ff95ab44ada3c9eeae51750439771b340335e123535aa85398f8f65c898fd5249de21f08488cdbb32775d  config-purism-librem5.aarch64
 "
