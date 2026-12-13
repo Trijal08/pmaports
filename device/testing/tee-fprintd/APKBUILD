@@ -12,23 +12,56 @@ license="LGPL-2.1-or-later"
 # over fprintd's D-Bus service, D-Bus policy and polkit files (same names).
 depends="fprintd"
 replaces="fprintd"
-makedepends="cargo dbus-dev pkgconf"
+makedepends_build="cargo rust pkgconf"
+# rust in the target sysroot: its std is what the cross build links against
+makedepends_host="rust dbus-dev"
 # the daemon tests run their own private bus
 checkdepends="dbus"
 source="tee-fprintd-$_commit.tar.gz::https://github.com/Trijal08/tee-fprintd/archive/$_commit.tar.gz"
 builddir="$srcdir/tee-fprintd-$_commit"
+options="pmb:cross-native2"
 
 # Upstream: https://code.bas.es/marcus/tee-fprintd. This fork adds a musl build fix
 # and the Pixel 9 ultrasonic backend (Trusty), which talks to the qbt-udfps-bridge
 # socket served by qbt-udfps. Backends: FocalTech (QSEE), FPC1560
 # (Trustonic Kinibi), Pixel 9 ultrasonic; the backend is picked once at startup.
 
+# Built natively on the build machine (pmb:cross-native2), never under QEMU. Alpine
+# ships no Rust std for foreign targets, so when cross-compiling the target's std is
+# taken from the sysroot's own rust package (same Alpine release as the native
+# compiler - rustc refuses a std built by another version), and cargo links with the
+# cross gcc against the sysroot. pkg-config is pointed at the sysroot by abuild.
+# RUSTFLAGS only reach target crates when a target is set, so proc-macros and build
+# scripts still build for the build machine. abuild skips check() when cross.
+_cargo_cross_env() {
+	[ "$CBUILD" != "$CHOST" ] || return 0
+	local sysroot="$srcdir/rust-target-sysroot" var
+	mkdir -p "$sysroot/lib/rustlib"
+	ln -sfn "$CBUILDROOT/usr/lib/rustlib/$CHOST" "$sysroot/lib/rustlib/$CHOST"
+	var=$(echo "$CHOST" | tr 'a-z-' 'A-Z_')
+	export CARGO_BUILD_TARGET="$CHOST"
+	export "CARGO_TARGET_${var}_LINKER=${CHOST}-gcc"
+	export RUSTFLAGS="--sysroot=$sysroot -C link-arg=--sysroot=$CBUILDROOT"
+	export PKG_CONFIG_ALLOW_CROSS=1
+}
+
+# cargo's output dir: target/<triple>/release when cross-compiling
+_cargo_out() {
+	if [ "$CBUILD" != "$CHOST" ]; then
+		echo "target/$CHOST/release"
+	else
+		echo "target/release"
+	fi
+}
+
 prepare() {
 	default_prepare
+	_cargo_cross_env
 	cargo fetch --locked
 }
 
 build() {
+	_cargo_cross_env
 	cargo build --release --frozen
 }
 
@@ -37,7 +70,7 @@ check() {
 }
 
 package() {
-	install -Dm755 target/release/tee-fprintd "$pkgdir"/usr/libexec/tee-fprintd
+	install -Dm755 "$(_cargo_out)"/tee-fprintd "$pkgdir"/usr/libexec/tee-fprintd
 
 	local f
 	for f in data/*; do
