@@ -1,9 +1,9 @@
 # Kernel config based on: downstream arch/arm64/configs/exynos9820-beyond1lte_defconfig
 maintainer="chiffa <chiffathefoxx@gmail.com>"
 pkgname=linux-postmarketos-exynos9820
-pkgver=7.2.0
-pkgrel=2
-_commit="3030da623fec2365d8a49846de76e9ebd398a8f1"
+pkgver=7.4.0
+pkgrel=0
+_commit="3f2c8900f6a467fa0bfa7263f67d24d4121b9327"
 pkgdesc="Close-to-mainline kernel for Samsung Exynos 9820 devices"
 url="https://github.com/chiffathefox/exynos-9820-mainline-linux"
 arch="aarch64"
@@ -70,6 +70,6 @@ package() {
 }
 
 sha512sums="
-d9c1c685b7bd0055c0d35d5f2e6eb225e515b4b0fe750b5e1fc853b5407d29605a10122e8b1e36bef6ba04d2b3d7d898658e692d292cb448331557acdb2d1d3c  linux-postmarketos-exynos9820-3030da623fec2365d8a49846de76e9ebd398a8f1.tar.gz
-5f0ada45dea4ebf1ac90911ec881378fa69d37898ad67ab155ebbff8aebe841c884a7bf6cab52a30756fd663eb8f23971d7b5336ce901851159b1dd12ce16aed  config-postmarketos-exynos9820.aarch64
+0eb2f2684133491219cd9341981ce8c7dcd98e247020a6cf93089830ecf702263b70096db3d315c72703b636386349dc83f08834a921cc39df394438d79fa7c6  linux-postmarketos-exynos9820-3f2c8900f6a467fa0bfa7263f67d24d4121b9327.tar.gz
+b10e786369417a8ac014a92dc918b6c72edf1b7da7bcedf3aadba5e1a6c4a7d03deb86117bc86b79824af202c8d8e143a994ff6d21f17aecdfbca7dc7be687b8  config-postmarketos-exynos9820.aarch64
 "
