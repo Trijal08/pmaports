@@ -1,6 +1,6 @@
-From 2b01300337208ea78223582fea744030ca7629a2 Mon Sep 17 00:00:00 2001
+From a917126d5e3743f9e18d62e2c41cbc6391b34f40 Mon Sep 17 00:00:00 2001
 From: "Sicelo A. Mhlongo" <absicsz@gmail.com>
-Date: Thu, 31 Jul 2025 00:18:52 +0200
+Date: Sat, 24 Oct 2026 23:06:41 +0200
 Subject: [PATCH] Restore and update Nokia device configs
 
 These were dropped in !672 [0], but the devices are still relatively popular in
@@ -8,17 +8,19 @@ the Linux community.
 
 [0] https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config/-/merge_requests/672
 
-Signed-off-By: Sicelo A. Mhlongo <absicsz@gmail.com>
+Link: https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config/-/merge_requests/840
+Signed-off-by: Sicelo A. Mhlongo <absicsz@gmail.com>
 ---
  changes/models/+restore-nokia.feature.md |    5 +
  geometry/nokia                           |   53 +
  rules/base.xml                           |   21 +
- rules/rules.in                           |   13 +
+ rules/compat/vendors.lst                 |    4 +
+ rules/rules.in                           |    5 +
  symbols/nokia_vndr/nokiarx44             |  303 +++++
  symbols/nokia_vndr/nokiarx51             | 1385 ++++++++++++++++++++++
  symbols/nokia_vndr/nokiasu8w             |  490 ++++++++
  types/nokia                              |   15 +
- 8 files changed, 2285 insertions(+)
+ 9 files changed, 2281 insertions(+)
  create mode 100644 changes/models/+restore-nokia.feature.md
  create mode 100644 geometry/nokia
  create mode 100644 symbols/nokia_vndr/nokiarx44
@@ -97,7 +99,7 @@ index 00000000..2d0fd56c
 +
 +}; // End of "nokiarx51" geometry
 diff --git a/rules/base.xml b/rules/base.xml
-index 51140ca2..7cdd405e 100644
+index a97089ad..4a69de14 100644
 --- a/rules/base.xml
 +++ b/rules/base.xml
 @@ -1012,6 +1012,27 @@
@@ -128,8 +130,23 @@ index 51140ca2..7cdd405e 100644
      <model>
        <configItem>
          <name>omnikey101</name>
+diff --git a/rules/compat/vendors.lst b/rules/compat/vendors.lst
+index 71d903d4..7b15b568 100644
+--- a/rules/compat/vendors.lst
++++ b/rules/compat/vendors.lst
+@@ -18,6 +18,10 @@ $applealu	macintosh_vndr/apple(alukbd)	*			%l[%i]%(v[%i])
+ ataritt	 	xfree68_vndr/ataritt(us)	*			%l[%i]%(v[%i])
+ blackberry-key2	pc				us		        blackberry_vndr/key2/us
+ jollasbj	jolla_vndr/sbj(common)		*			%l[%i]%(v[%i])
++nokiarx44	nokia_vndr/nokiarx44		*			nokia_vndr/%m(%l)
++nokiarx51	nokia_vndr/nokiarx51(common)	cz(qwerty)		nokia_vndr/%m(cz_qwerty)
++nokiarx51	nokia_vndr/nokiarx51(common)	*			nokia_vndr/%m(%l[%i]%v[%i])
++nokiasu8w	nokia_vndr/nokiasu8w		*			nokia_vndr/%m(%l)
+ $olpc		olpc				$olpclayouts		%l[%i]%(m)
+ $olpc		olpc				*			%l[%i]%(v[%i])
+ pc98		nec_vndr/jp(pc98)		jp			nec_vndr/jp(jp)			nec_vndr/jp(jp):2
 diff --git a/rules/rules.in b/rules/rules.in
-index 610820f4..ccb207dc 100644
+index d75f5daa..a37680e7 100644
 --- a/rules/rules.in
 +++ b/rules/rules.in
 @@ -44,6 +44,9 @@
@@ -142,7 +159,7 @@ index 610820f4..ccb207dc 100644
  // TypeMatrix geometries
  ! $tmgeometries = tm2020 tm2030PS2 tm2030USB tm2030USB-102 tm2030USB-106
  
-@@ -194,6 +197,7 @@
+@@ -199,6 +202,7 @@
   $applealu		=	macintosh(%m)
    hhk			=	hhk(basic)
    kinesis		=	kinesis(model100)
@@ -150,36 +167,7 @@ index 610820f4..ccb207dc 100644
    sun_type6_jp		=	sun(type6jp)
    sun_type6_usb		=	sun(type6)
    sun_type6_euro_usb	=	sun(type6tuv)
-@@ -231,6 +235,10 @@
-   applealu_iso	 us			=	macintosh_vndr/apple(alukbd)+macintosh_vndr/us(applealu_iso)
-  $applealu	$macvendorlayouts	=	macintosh_vndr/apple(alukbd)+macintosh_vndr/%l
-  $applealu	 *			=	macintosh_vndr/apple(alukbd)+%l%(v)
-+  nokiarx44	 *			=	nokia_vndr/%m(%l)
-+  nokiarx51	 cz(qwerty)		=	nokia_vndr/%m(common)+nokia_vndr/%m(cz_qwerty)
-+  nokiarx51	 *			=	nokia_vndr/%m(common)+nokia_vndr/%m(%l%_v)
-+  nokiasu8w	 *			=	nokia_vndr/%m(%l)
-   olpc		$olpclayouts		=	olpc+%l%(m)
-   olpc		 *			=	olpc+%l%(v)
-   olpcm		$olpclayouts		=	olpc+%l%(m)
-@@ -263,6 +271,8 @@
-   applealu_iso	 us				=	macintosh_vndr/apple(alukbd)+macintosh_vndr/us(applealu_iso)
-  $applealu	$macvendorlayouts		=	macintosh_vndr/apple(alukbd)+macintosh_vndr/%l[1]
-  $applealu	 *				=	macintosh_vndr/apple(alukbd)+%l[1]%(v[1])
-+  nokiarx51	 cz(qwerty)			=	nokia_vndr/%m(common)+nokia_vndr/%m(cz_qwerty)
-+  nokiarx51	 *				=	nokia_vndr/%m(common)+nokia_vndr/%m(%l[1]%_v[1])
-  $thinkpads	 br				=	pc+%l[1](thinkpad)
-   *		 *				=	pc+%l[1]%(v[1])
- 
-@@ -272,6 +282,8 @@
- # endfor
-   applealu_iso	 us			=	+macintosh_vndr/us(applealu_iso):%i
-  $applealu	$macvendorlayouts	=	+macintosh_vndr/%l[%i]:%i
-+  nokiarx51	 cz(qwerty)		=	+nokia_vndr/%m(cz_qwerty):%i
-+  nokiarx51	 *			=	+nokia_vndr/%m(%l[%i]%_v[%i]):%i
-  $sun		$sun_custom		=	+sun_vndr/%l[%i]:%i
-   *		 *			=	+%l[%i]%(v[%i]):%i
- 
-@@ -385,6 +397,7 @@
+@@ -368,6 +372,7 @@
  
  ! model		=	types
   $applealu	=	complete+numpad(mac)
@@ -2405,5 +2393,5 @@ index 00000000..9eaaa4e0
 +
 +};
 -- 
-GitLab
+2.56.1
 

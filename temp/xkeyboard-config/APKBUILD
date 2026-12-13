@@ -1,14 +1,13 @@
-# Temporary fork for N900 and BlackBerry KEY2
+# Temporary fork for N900 (check this MR for rebased patch on upgrade):
 # * https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config/-/merge_requests/840
-# * https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config/-/merge_requests/856
 maintainer="Paul Sajna <sajattack@postmarketos.org>"
 pkgname=xkeyboard-config
-_pkgver=2.48
+_pkgver=2.49
 pkgver=9999$_pkgver
 pkgrel=0
 pkgdesc="X keyboard configuration files"
 url="https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config"
-arch="aarch64 armv7"
+arch="armv7"
 license="MIT"
 subpackages="$pkgname-dev $pkgname-doc $pkgname-lang"
 depends_dev="$pkgname"
@@ -16,8 +15,7 @@ makedepends="gettext meson perl libxslt"
 checkdepends="gawk"
 source="
 	https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config/-/archive/xkeyboard-config-$_pkgver/xkeyboard-config-xkeyboard-config-$_pkgver.tar.gz
-	0001-re-nokia.patch
-	0002-add-symbols-for-BlackBerry-KEY2-keypad.patch
+	0001-Restore-and-update-Nokia-device-configs.patch
 	"
 builddir="$srcdir"/xkeyboard-config-xkeyboard-config-$_pkgver
 
@@ -41,7 +39,6 @@ package() {
 }
 
 sha512sums="
-7fc550af99b66c5032a2162e60c86519e3a2cca67966c9b3264d046d827436a248293946408d61fde590e915c621f1db4a533b7529908946f420c22a719a6b23  xkeyboard-config-xkeyboard-config-2.48.tar.gz
-99042ebe47474a6125f992d0f7d4624ce28100b556192772ab541b21b76826a235c26160b128eb0e087ebee551dbcade1436f1469f56d3affcc48488b43aa005  0001-re-nokia.patch
-8c999e1a056cfa7cef97153a5ddd55c30dcb4ec51c521d8120e734828fdf17fe4e4185d9f46e1eea187d21b026df6f257fea4571bfbdd64b3c496799bcf9e75c  0002-add-symbols-for-BlackBerry-KEY2-keypad.patch
+a8dea6b6013850afca5b3052bf78467afc417141cf1c6ed72fb0d90cadd0986177e43f0f3b96570e31d724856e03947533d0654324380b7a00c289b8cd42112d  xkeyboard-config-xkeyboard-config-2.49.tar.gz
+7c49e7cfa1f4b71e3e95b3f90faafb6b4f36f3fc040900f6cb97784a990c3d7054947041f0eb7f92fd1a7b101a50751aa42f8dfb35c9acd592376bc21b891f53  0001-Restore-and-update-Nokia-device-configs.patch
 "
