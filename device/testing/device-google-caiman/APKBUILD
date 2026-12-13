@@ -2,12 +2,16 @@ maintainer="Trijal Saha <trijalsaha2012@gmail.com>"
 pkgname=device-google-caiman
 pkgdesc="Google Pixel 9 Pro"
 pkgver=1
-pkgrel=1
+pkgrel=3
 url="https://postmarketos.org"
 license="MIT"
 arch="aarch64"
 options="!check !archcheck"
 depends="
+	trusty-userspace
+	qbt-udfps
+	tee-fprintd
+	firmware-google-caiman-fp
 	android-tools
 	linux-postmarketos-zumapro
 	firmware-google-caiman-brcm_a0
