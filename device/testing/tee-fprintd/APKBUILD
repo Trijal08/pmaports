@@ -13,6 +13,8 @@ license="LGPL-2.1-or-later"
 depends="fprintd"
 replaces="fprintd"
 makedepends="cargo dbus-dev pkgconf"
+# the daemon tests run their own private bus
+checkdepends="dbus"
 source="tee-fprintd-$_commit.tar.gz::https://github.com/Trijal08/tee-fprintd/archive/$_commit.tar.gz"
 builddir="$srcdir/tee-fprintd-$_commit"
 
