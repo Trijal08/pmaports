@@ -1,7 +1,7 @@
 maintainer="Oliver Smith (@ollieparanoid) <ollieparanoid@nura.eco>"
 pkgname=nura-artwork
 pkgver=26.12
-pkgrel=0
+pkgrel=1
 _commit="9cf3223e25f053c66e9a49abb85af17ff77bf454"
 pkgdesc="Meta package for Nura artwork"
 url="https://gitlab.nura.eco/nura/artwork"
@@ -33,6 +33,7 @@ makedepends_build="
 	imagemagick-jpeg
 	"
 options="!check pmb:cross-native2"
+provides="postmarketos-artwork=$pkgver-r$pkgrel"
 
 package() {
 	mkdir -p "$pkgdir"/usr/share/wallpapers/nura/contents/images
@@ -87,13 +88,14 @@ package() {
 
 wallpapers() {
 	pkgdesc="Wallpapers for Nura"
+	provides="postmarketos-artwork-wallpapers=$pkgver-r$pkgrel"
 
 	amove usr/share/wallpapers
 }
 
 wallpapers_gnome() {
 	pkgdesc="Wallpaper configuration for GNOME-based UIs"
-	replaces="postmarketos-base-ui-gnome-wallpaper-pmos"
+	provides="postmarketos-artwork-wallpapers-gnome=$pkgver-r$pkgrel"
 	install_if="nura-artwork-wallpapers=$pkgver-r$pkgrel postmarketos-base-ui-gnome"
 
 	amove usr/share/gnome-background-properties
@@ -102,6 +104,7 @@ wallpapers_gnome() {
 
 wallpapers_plasma() {
 	pkgdesc="Wallpaper configuration for Plasma-based UIs"
+	provides="postmarketos-artwork-wallpapers-plasma=$pkgver-r$pkgrel"
 	install_if="nura-artwork-wallpapers=$pkgver-r$pkgrel postmarketos-base-ui-plasma"
 
 	amove usr/libexec/nura
@@ -110,6 +113,7 @@ wallpapers_plasma() {
 
 icons() {
 	pkgdesc="Icons for Nura"
+	provides="postmarketos-artwork-icons=$pkgver-r$pkgrel"
 
 	amove usr/share/pixmaps
 }
