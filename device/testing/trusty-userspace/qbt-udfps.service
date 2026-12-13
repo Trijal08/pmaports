@@ -1,5 +1,5 @@
 [Unit]
-Description=Qualcomm ultrasonic fingerprint sensor (AOC transducer clock, qfs.app)
+Description=Qualcomm ultrasonic fingerprint sensor (fingerprint TA)
 Requires=trusty-userspace.service
 After=trusty-userspace.service
 StartLimitIntervalSec=900
