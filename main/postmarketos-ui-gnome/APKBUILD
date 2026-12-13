@@ -29,7 +29,7 @@ _pmb_recommends="
 	snapshot
 	"
 subpackages="$pkgname-openrc"
-options="!check pmb:default-systemd pmb:support-openrc pmb:support-systemd"
+options="!check pmb:default-systemd pmb:support-systemd"
 
 package() {
 	mkdir -p "$pkgdir"
