@@ -1,0 +1,93 @@
+maintainer="Trijal Saha <trijalsaha2012@gmail.com>"
+pkgname=trusty-userspace
+pkgver=0_git20261213
+pkgrel=0
+_commit="cfc1a3b26b2df8f98ef0ccb7319293f5aeb61f3e"
+pkgdesc="AP-side userspace for the Trusty TEE on Google Tensor G4 phones"
+url="https://github.com/Trijal08/komodo-tee"
+arch="aarch64"
+license="Apache-2.0"
+# the package these replace brought up the same storage proxy: never run both
+depends="!komodo-fp-native"
+makedepends="cargo rust musl-dev libcap-dev linux-headers make"
+subpackages="qbt-udfps:_qbt_udfps"
+source="komodo-tee-$_commit.tar.gz::https://github.com/Trijal08/komodo-tee/archive/$_commit.tar.gz
+	trusty-userspace.service
+	80-trusty-userspace.preset
+	qbt-udfps.service
+	qbt-udfps-bridge.service
+	80-qbt-udfps.preset
+	tee-fprintd-qbt-udfps.conf
+	"
+builddir="$srcdir/komodo-tee-$_commit"
+options="!check !tracedeps"
+
+# trusty-userspace (every Tensor G4 phone): storageproxyd serving Trusty's secure
+# storage (UFS RPMB + the trusty_userdata / trusty_persist partitions), KeyMint
+# shared secret + earlyBootEnded at boot, and the apploader / Gatekeeper tools.
+#
+# qbt-udfps (Pixel 9 / 9 Pro / 9 Pro XL, Qualcomm ultrasonic under-display
+# sensor; not the 9 Pro Fold or 9a): starts the AOC transducer clock, loads the
+# fingerprint TA (qfs.app from firmware-google-<dev>-fp) and serves tee-fprintd,
+# which provides fprintd's D-Bus API (pam_fprintd, fprintd-*, desktop settings).
+# The TA bring-up is computed from the stock HAL's command layouts. The Gatekeeper
+# credential is self-provisioned under /var/lib/qbt-udfps (random secret, never
+# user_id 0).
+#
+# Manual use (stop qbt-udfps-bridge first: the TA takes one client), from
+# /usr/lib/qbt-udfps:
+#   qbt-udfps                       enroll a finger (screen on)
+#   IDENTIFY=1 qbt-udfps            authenticate (exit status 0 = match)
+#   MGR=list|delete:<id> qbt-udfps  manage enrollments
+
+prepare() {
+	default_prepare
+	cargo fetch --locked
+}
+
+build() {
+	cargo build --release --frozen
+	make -C storageproxyd-musl
+}
+
+package() {
+	local d="$pkgdir"/usr/lib/trusty-userspace
+	install -Dm755 storageproxyd-musl/storageproxyd "$d"/storageproxyd
+	install -Dm755 target/release/keymint-probe "$d"/keymint-probe
+	install -Dm755 target/release/apploader-probe "$d"/apploader-probe
+	install -Dm755 target/release/gatekeeper-probe "$d"/gatekeeper-probe
+	install -Dm755 trusty-up.sh "$d"/trusty-up.sh
+
+	install -Dm644 "$srcdir"/trusty-userspace.service \
+		"$pkgdir"/usr/lib/systemd/system/trusty-userspace.service
+	# enabled on install by the systemd apk trigger (presets of new units)
+	install -Dm644 "$srcdir"/80-trusty-userspace.preset \
+		"$pkgdir"/usr/lib/systemd/system-preset/80-trusty-userspace.preset
+}
+
+_qbt_udfps() {
+	pkgdesc="Qualcomm ultrasonic under-display fingerprint stack (Pixel 9 / 9 Pro / 9 Pro XL)"
+	depends="trusty-userspace !komodo-fp-native"
+
+	local d="$subpkgdir"/usr/lib/qbt-udfps
+	install -Dm755 "$builddir"/target/release/enroll "$d"/qbt-udfps
+	install -Dm755 "$builddir"/target/release/bridge "$d"/qbt-udfps-bridge
+	install -Dm755 "$builddir"/qbt-udfps-up.sh "$d"/qbt-udfps-up.sh
+
+	local s="$subpkgdir"/usr/lib/systemd/system
+	install -Dm644 "$srcdir"/qbt-udfps.service "$s"/qbt-udfps.service
+	install -Dm644 "$srcdir"/qbt-udfps-bridge.service "$s"/qbt-udfps-bridge.service
+	install -Dm644 "$srcdir"/tee-fprintd-qbt-udfps.conf \
+		"$s"/tee-fprintd.service.d/10-qbt-udfps.conf
+	install -Dm644 "$srcdir"/80-qbt-udfps.preset \
+		"$subpkgdir"/usr/lib/systemd/system-preset/80-qbt-udfps.preset
+}
+sha512sums="
+d262932f5735ba1078d6125db60a174b9e5653ed39044d019017a04a94cc34fd514fcb33bcd53c0595ad50880d9b6266d28d2617d65ed364260f032bd0b82d74  komodo-tee-cfc1a3b26b2df8f98ef0ccb7319293f5aeb61f3e.tar.gz
+b9efc388e697d27d5221084424f06a6c671be516c5b7a359980729f6f19398971613fdff6c53f105b35dbb10da0905f5922cf533b139c42a1f8b3d0fc50297b3  trusty-userspace.service
+887f37f656129cd0a5c5a27df8dfebc6e4370e73d42eea9bce444327aaaf6035f10073ead0c0aa37a60e588a3602a520f5ab031f1459b8815c60bc02351b96c3  80-trusty-userspace.preset
+cf526b4df919a88538de6ff59ee5f8d4ce0da3d575c1f69baae6d7c6a0b8702d53c5b99e54829c22ee80500c1628473e3b9e401b9cf6af4b14fc828d848aefb6  qbt-udfps.service
+e3da1f57e0ce87f9e1d7e0c6414e1a9fb93875bd2feaff6b2250feb62595a37c9778cd841093bb6dde76474aa82ed2a7657994cf4141718a1318fb60ef7ba1f7  qbt-udfps-bridge.service
+e8909c4bf872f6799879727d99cb02ded515c4d4ad8282680d07756169b07d97bebc0b8e4fe6308dced5c4afab34116ac641cef58b407acfe85934ea4ae8e3d0  80-qbt-udfps.preset
+81cb12d4d49e14afec9a7692ada6e710fd9afe44dd687155f73fc01b844e83c13932a87d21d0d9c2fcb2dc41ea9ebe3ae121af6419666f756ebc24aa216a156f  tee-fprintd-qbt-udfps.conf
+"

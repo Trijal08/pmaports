@@ -1,0 +1,16 @@
+[Unit]
+Description=Fingerprint bridge for tee-fprintd (Qualcomm ultrasonic sensor)
+Wants=qbt-udfps.service
+After=qbt-udfps.service
+
+[Service]
+ExecStart=/usr/lib/qbt-udfps/qbt-udfps-bridge
+# /run/qbt-udfps/bridge.sock: tee-fprintd picks this backend when the socket
+# exists, so systemd must remove it whenever the bridge is not running
+RuntimeDirectory=qbt-udfps
+RuntimeDirectoryMode=0700
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

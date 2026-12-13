@@ -1,0 +1,18 @@
+[Unit]
+Description=Trusty TEE userspace (secure storage proxy, KeyMint init)
+# trusty-up.sh waits for the Trusty IPC device, the UFS RPMB node and the trusty
+# partitions itself, and fails if one never appears: retry then.
+After=local-fs.target systemd-udevd.service
+StartLimitIntervalSec=900
+StartLimitBurst=8
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/trusty-userspace/trusty-up.sh
+RemainAfterExit=yes
+Restart=on-failure
+RestartSec=15
+TimeoutStartSec=300
+
+[Install]
+WantedBy=multi-user.target
