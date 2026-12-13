@@ -1,0 +1,55 @@
+maintainer="Trijal Saha <trijalsaha2012@gmail.com>"
+pkgname=tee-fprintd
+pkgver=0.1.0_git20261213
+pkgrel=1
+_commit="cf1182202eb7d972d20a25f7622e8ef8a2c90e9b"
+pkgdesc="fprintd-compatible daemon for fingerprint sensors behind a TEE"
+url="https://github.com/Trijal08/tee-fprintd"
+arch="aarch64"
+license="LGPL-2.1-or-later"
+# Serves net.reactivated.Fprint in place of fprintd's daemon, so pam_fprintd and
+# the fprintd-* clients from the fprintd package keep working unchanged. It takes
+# over fprintd's D-Bus service, D-Bus policy and polkit files (same names).
+depends="fprintd"
+replaces="fprintd"
+makedepends="cargo dbus-dev pkgconf"
+source="tee-fprintd-$_commit.tar.gz::https://github.com/Trijal08/tee-fprintd/archive/$_commit.tar.gz"
+builddir="$srcdir/tee-fprintd-$_commit"
+
+# Upstream: https://code.bas.es/marcus/tee-fprintd. This fork adds a musl build fix
+# and the Pixel 9 ultrasonic backend (Trusty), which talks to the qbt-udfps-bridge
+# socket served by qbt-udfps. Backends: FocalTech (QSEE), FPC1560
+# (Trustonic Kinibi), Pixel 9 ultrasonic; the backend is picked once at startup.
+
+prepare() {
+	default_prepare
+	cargo fetch --locked
+}
+
+build() {
+	cargo build --release --frozen
+}
+
+check() {
+	cargo test --release --frozen
+}
+
+package() {
+	install -Dm755 target/release/tee-fprintd "$pkgdir"/usr/libexec/tee-fprintd
+
+	local f
+	for f in data/*; do
+		sed "s|@bindir@|/usr/libexec|" "$f" > "$srcdir/${f#data/}"
+	done
+	install -Dm644 "$srcdir"/net.reactivated.Fprint.conf \
+		-t "$pkgdir"/usr/share/dbus-1/system.d/
+	install -Dm644 "$srcdir"/net.reactivated.Fprint.service \
+		-t "$pkgdir"/usr/share/dbus-1/system-services/
+	install -Dm644 "$srcdir"/net.reactivated.fprint.device.policy \
+		-t "$pkgdir"/usr/share/polkit-1/actions/
+	install -Dm644 "$srcdir"/tee-fprintd.service \
+		-t "$pkgdir"/usr/lib/systemd/system/
+}
+sha512sums="
+ece44f4fb0c6e8b701cffc20cb9633b91fc589ee37f64951af9aa128a9a2d9606cc395fa29878247343decff82332639840e02935bd6bd39c18a11b21366d740  tee-fprintd-cf1182202eb7d972d20a25f7622e8ef8a2c90e9b.tar.gz
+"
