@@ -1,0 +1,122 @@
+--- a/meson.build
++++ b/meson.build
+@@ -26,6 +26,27 @@ icu_i18n = dependency('icu-i18n', version: '>=60.0')
+ icu_uc = dependency('icu-uc', version: '>=60.0')
+ libgeoclue = dependency('libgeoclue-2.0', version: '>=2.4')
+ libadwaita = dependency ('libadwaita-1', version: '>=1.8.rc')
++gmobile = dependency('gmobile', version: '>= 0.3.0', required: false)
++
++if not gmobile.found()
++  gmobile_project = subproject(
++    'gmobile',
++    version: '>= 0.3.0',
++    default_options:
++      [ 'examples=false',
++	'introspection=true',
++	'vapi=true',
++	'gtk_doc=false',
++	'tests=false'
++      ]
++  )
++  gmobile = declare_dependency(
++    dependencies: [
++      gmobile_project.get_variable('gmobile_dep'),
++      gmobile_project.get_variable('gmobile_vapi')
++    ]
++  )
++endif
+ 
+ cc = meson.get_compiler('c')
+ math = cc.find_library('m', required: false)
+--- a/src/alarm-item.vala
++++ b/src/alarm-item.vala
+@@ -16,6 +16,7 @@
+  * along with this program; if not, write to the Free Software
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
+  */
++using Gm;
+ 
+ namespace Clocks {
+ namespace Alarm {
+@@ -71,6 +72,27 @@ private class Item : Object, ContentItem {
+ 
+     public AlarmTime time { get; set; }
+     private GLib.DateTime? _ring_time;
++    private uint wakeup_id;
++
++    private static void add_wakeup_timer (Item this_) {
++        weak Item weak_this = this_;
++        var now = new GLib.DateTime.now ();
++        var seconds_left = (ulong)(this_.ring_time.difference (now)) / 1000 / 1000;
++        debug (@"Scheduling wakeup in $seconds_left seconds");
++        try {
++            // Use closure in a static method to not add a reference
++            // to this. Otherwise we'd never dispose the Item. See
++            // https://gitlab.gnome.org/GNOME/vala/-/issues/957)
++            weak_this.wakeup_id = Gm.wakeup_timeout_add_seconds_once_full (GLib.Priority.DEFAULT,
++                                                                           seconds_left,
++                                                                           () => {
++                                                                               debug ("Boottime alarm fired");
++                                                                               weak_this.wakeup_id = 0;
++                                                                           });
++        } catch (GLib.Error e) {
++            warning ("Failed to schedule wakeup for alarm: %s", e.message);
++        }
++    }
+ 
+     [CCode (notify = false)]
+     public GLib.DateTime? ring_time {
+@@ -89,6 +111,15 @@ private class Item : Object, ContentItem {
+                 notify_property ("active");
+             }
+             notify_property ("ring-time");
++
++            if (wakeup_id > 0) {
++                GLib.Source.remove (wakeup_id);
++                wakeup_id = 0;
++            }
++
++            if (_ring_time != null) {
++                add_wakeup_timer (this);
++            }
+         }
+     }
+ 
+@@ -194,6 +225,11 @@ private class Item : Object, ContentItem {
+         Object (id: id);
+     }
+ 
++    ~Item () {
++        // Ensure we remove any wakeup timers
++        ring_time = null;
++    }
++
+     private void setup_bell () {
+         bell = new Utils.Bell (sound_file);
+         notification = new GLib.Notification (_("Alarm"));
+--- a/src/meson.build
++++ b/src/meson.build
+@@ -1,6 +1,7 @@
+ clocks_c_sources = files('cutils.c', 'twilight.c')
+ 
+ clocks_c_args = [
++  '-DGMOBILE_USE_UNSTABLE_API',
+   '-DGWEATHER_I_KNOW_THIS_IS_UNSTABLE',
+   '-DGNOME_DESKTOP_USE_UNSTABLE_API',
+   '-DGETTEXT_PACKAGE="@0@"'.format(meson.project_name()),
+@@ -79,6 +80,7 @@ clocks_vala_c_args = [
+ clocks_dependencies = [
+   glib,
+   gio,
++  gmobile,
+   gobject,
+   gtk,
+   gweather,
+--- /dev/null
++++ b/subprojects/gmobile.wrap
+@@ -0,0 +1,5 @@
++[wrap-git]
++directory=gmobile
++url=https://gitlab.gnome.org/World/Phosh/gmobile.git
++revision=v0.3.0
++depth=1

@@ -1,0 +1,182 @@
+--- a/data/org.gnome.clocks.desktop.in.in
++++ b/data/org.gnome.clocks.desktop.in.in
+@@ -18,3 +18,4 @@ X-Geoclue-Reason=Allows world clocks to be displayed for your time zone.
+ X-Purism-FormFactor=Workstation;Mobile;
+ # Translators: Do NOT translate or transliterate this text (these are action names)!
+ X-Phosh-Lockscreen-Actions=app.stop-alarm::;app.snooze-alarm::;
++X-Phosh-UsesFeedback=true
+--- a/data/ui/alarm-setup-dialog.ui
++++ b/data/ui/alarm-setup-dialog.ui
+@@ -127,6 +127,8 @@
+                             </child>
+                             <child>
+                               <object class="AdwActionRow" id="sound_row">
++				<!-- TODO: send sound via libfeedback API -->
++				<property name="visible">0</property>
+                                 <!-- This may not be the most appropriate accessible
+                                      role, but it allows reading the sound name as the
+                                      row's value. -->
+--- a/meson.build
++++ b/meson.build
+@@ -27,6 +27,7 @@ icu_uc = dependency('icu-uc', version: '>=60.0')
+ libgeoclue = dependency('libgeoclue-2.0', version: '>=2.4')
+ libadwaita = dependency ('libadwaita-1', version: '>=1.8.rc')
+ gmobile = dependency('gmobile', version: '>= 0.3.0', required: false)
++libfeedback = dependency('libfeedback-0.0', version: '>= 0.5.0')
+ 
+ if not gmobile.found()
+   gmobile_project = subproject(
+--- a/src/alarm-item.vala
++++ b/src/alarm-item.vala
+@@ -231,7 +231,7 @@ private class Item : Object, ContentItem {
+     }
+ 
+     private void setup_bell () {
+-        bell = new Utils.Bell (sound_file);
++        bell = new Utils.Bell ("alarm-clock-elapsed");
+         notification = new GLib.Notification (_("Alarm"));
+         notification.set_body (name);
+         notification.set_priority (HIGH);
+--- a/src/main.vala
++++ b/src/main.vala
+@@ -25,6 +25,14 @@ int main (string[] args) {
+ 
+     Environment.set_application_name (_("Clocks"));
+ 
++    try {
++        Lfb.init (Config.APP_ID);
++    } catch (GLib.Error e) {
++        warning ("Failed to init libfeedback");
++    }
++
+     var app = new Clocks.Application ();
+-    return app.run (args);
++    var ret = app.run (args);
++    Lfb.uninit ();
++    return ret;
+ }
+--- a/src/meson.build
++++ b/src/meson.build
+@@ -4,6 +4,7 @@ clocks_c_args = [
+   '-DGMOBILE_USE_UNSTABLE_API',
+   '-DGWEATHER_I_KNOW_THIS_IS_UNSTABLE',
+   '-DGNOME_DESKTOP_USE_UNSTABLE_API',
++  '-DLIBFEEDBACK_USE_UNSTABLE_API',
+   '-DGETTEXT_PACKAGE="@0@"'.format(meson.project_name()),
+ ]
+ 
+@@ -86,6 +87,7 @@ clocks_dependencies = [
+   gweather,
+   gnomedesktop,
+   geocodeglib,
++  libfeedback,
+   libgeoclue,
+   libadwaita,
+   clocks_c_dep,
+--- a/src/sound-chooser.vala
++++ b/src/sound-chooser.vala
+@@ -60,7 +60,7 @@ private class SoundChooser : Adw.NavigationPage {
+ 
+     private void ring_bell () {
+         if (sound.uri != SILENT_SOUND_URI) {
+-            bell = new Utils.Bell (GLib.File.new_for_uri (sound.uri));
++            bell = new Utils.Bell ("alasm-clock-elapsed");
+             bell.ring ();
+         }
+     }
+--- a/src/timer-face.vala
++++ b/src/timer-face.vala
+@@ -73,7 +73,7 @@ public class Face : Adw.Bin, Clocks.Clock {
+             this.is_running = this.get_total_active_timers () != 0;
+         });
+ 
+-        bell = new Utils.Bell (GLib.File.new_for_uri ("resource:///org/gnome/clocks/sounds/complete.oga"));
++        bell = new Utils.Bell ("timeout-completed");
+         notification = new GLib.Notification (_("Time is up!"));
+         notification.set_body (_("Timer countdown finished"));
+         notification.set_priority (HIGH);
+--- a/src/utils.vala
++++ b/src/utils.vala
+@@ -452,47 +452,61 @@ public class Weekdays {
+ }
+ 
+ public class Bell : Object {
+-    private Gtk.MediaFile media_file;
+-    private GLib.File file;
++    private string eventname;
++    private GLib.Cancellable cancellable;
++    private Lfb.Event event;
+ 
+-    public Bell (GLib.File sound) {
+-        if (sound == null) {
++    public Bell (string name) {
++        if (name == null) {
+             warning ("Sound is missing");
+             return;
+         }
+ 
+-        file = sound;
++        eventname = name;
++        cancellable = new GLib.Cancellable ();
+     }
+ 
+-    private void ring_real (bool repeat) {
+-        media_file = Gtk.MediaFile.for_file (file);
++    private async void ring_real (bool repeat) {
++        if (!Lfb.is_initted ())
++            return;
+ 
+-        media_file.set_loop (repeat);
+-        media_file.notify["prepared"].connect (() => {
+-            if (!media_file.has_audio) {
+-                warning ("Invalid sound");
+-            }
+-        });
++        event = new Lfb.Event (eventname);
++        event.set_important (true);
++        if (repeat)
++            event.timeout = 0;
+ 
+-        media_file.play_now ();
++        try {
++            yield event.trigger_feedback_async (cancellable);
++        } catch (GLib.IOError.CANCELLED e) {
++            // ignore
++        } catch (GLib.Error e) {
++            warning ("Error triggering feedback for event %s: %s", eventname, e.message);
++        }
+     }
+ 
+     public void ring_once () {
+-        ring_real (false);
++        ring_real.begin (false);
+     }
+ 
+     public void ring () {
+-        ring_real (true);
++        ring_real.begin (true);
+     }
+ 
+-    public void stop () {
+-        if (media_file == null) {
++    public async void real_stop () {
++        if (!Lfb.is_initted ())
+             return;
++
++        try {
++            yield event.end_feedback_async (cancellable);
++        } catch (GLib.IOError.CANCELLED e) {
++            // ignore
++        } catch (GLib.Error e) {
++            warning ("Error ending feedback for event %s: %s", eventname, e.message);
+         }
++    }
+ 
+-        media_file.set_playing (false);
+-        media_file.clear ();
+-        media_file = null;
++    public void stop () {
++        real_stop.begin ();
+     }
+ }
+ 
