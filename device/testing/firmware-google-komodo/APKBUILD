@@ -4,6 +4,7 @@ pkgver=20260627
 pkgrel=2
 pkgdesc="Firmware for Google Pixel 9 Pro XL"
 subpackages="
+	$pkgname-fp
 	$pkgname-brcm_a0
 	$pkgname-brcm_b0
 	$pkgname-brcm_b1
@@ -361,6 +362,12 @@ mfc() {
 	# Main Firmware Blob
 	install -Dm644 "$builddir"/proprietary/vendor/firmware/mfc_fw.bin \
 		"$subpkgdir/usr/lib/firmware/google/zumapro/mfc_fw.bin"
+}
+
+fp() {
+	pkgdesc="Google Pixel 9 (komodo) ultrasonic fingerprint TA (qfs.app)"
+	install -Dm644 "$builddir"/proprietary/vendor/firmware/qfs.app \
+		"$subpkgdir"/usr/lib/firmware/qfs.app
 }
 sha512sums="
 31bdf835556914d5caf5038d87f6f00b8cf29443159b1c85cc8d54dfedb9ff3c4c7e6b7c04083b66be0de67f657370cc2cd21b6752b097b6308c53d7bfc7ed4a  firmware-google-komodo-1aa6782a3ef467a08b600c0dd3bdc073c8008cf0.tar.gz

@@ -4,6 +4,7 @@ pkgver=20260627
 pkgrel=2
 pkgdesc="Firmware for Google Pixel 9 Pro"
 subpackages="
+	$pkgname-fp
 	$pkgname-brcm_a0
 	$pkgname-brcm_b0
 	$pkgname-brcm_b1
@@ -340,6 +341,12 @@ mfc() {
 	# Main Firmware Blob
 	install -Dm644 "$builddir"/proprietary/vendor/firmware/mfc_fw.bin \
 		"$subpkgdir/usr/lib/firmware/google/zumapro/mfc_fw.bin"
+}
+
+fp() {
+	pkgdesc="Google Pixel 9 (caiman) ultrasonic fingerprint TA (qfs.app)"
+	install -Dm644 "$builddir"/proprietary/vendor/firmware/qfs.app \
+		"$subpkgdir"/usr/lib/firmware/qfs.app
 }
 sha512sums="
 223f485d83d6c7003a1fb86a3c629f7a5e42211e4c74b3f90b7a859f9490f6d86e785b3dd6ec1492e55096f5bb583f202dabc86bfc5acdc87a9ce71194365a09  firmware-google-caiman-6f00e36ebf8c8e2fee8c911ee6f7eceec96ddcde.tar.gz
