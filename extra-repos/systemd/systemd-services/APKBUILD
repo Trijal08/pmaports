@@ -10,7 +10,7 @@
 
 maintainer="Clayton Craft <clayton@craftyguy.net>"
 pkgname=systemd-services
-pkgver=123
+pkgver=124
 pkgrel=0
 pkgdesc="Systemd service files"
 url="https://postmarketos.org"
@@ -23,7 +23,6 @@ makedepends="systemd-dev"
 
 subpackages="
 	dnsmasq-systemd:_service
-	gnome-clocks-systemd:_service
 	httpd-systemd:_service
 	nginx-systemd:_service
 	openssh-server-pam-systemd:_service
@@ -31,7 +30,6 @@ subpackages="
 	transmission-daemon-systemd:_service
 "
 _dnsmasq_sources="sysusers.d/dnsmasq.conf"  # From: https://src.fedoraproject.org/rpms/dnsmasq/blob/rawhide/f/dnsmasq-systemd-sysusers.conf
-_gnome_clocks_sources="user/gnome-clocks.service" # Similar to https://gitlab.gnome.org/guidog/gnome-clocks/-/commits/phosh
 _httpd_sources="system/httpd.service" # https://gitlab.archlinux.org/archlinux/packaging/packages/apache/-/blob/main/httpd.service + path adjustments
 _nginx_sources="system/nginx.service" # Based on arch's service: https://gitlab.archlinux.org/archlinux/packaging/packages/nginx/-/blob/main/nginx.service
 _openssh_server_pam_sources="
@@ -52,7 +50,6 @@ flatpath() {
 
 source="$(flatpath \
 	$_dnsmasq_sources \
-	$_gnome_clocks_sources \
 	$_httpd_sources \
 	$_nginx_sources \
 	$_openssh_server_pam_sources \
@@ -100,7 +97,6 @@ package() {
 
 sha512sums="
 97887423ad5b8344786912899553cd2f2033da6a79104a9ad59ebda813505ee05bef19c9e6f46af5ecee62dd0d436773a9a0d10bad759cd92aad3f53b95e62a2  sysusers.d-dnsmasq.conf
-bc7987a001d2076788d904f1ea6d3e97a2ab905ee55302ffb90402133c2b9fb760d7ad94e06971d811b9d905048e164cb78355f8cd087219b5b8ff6dab2fbd9c  user-gnome-clocks.service
 666ba094bff47aa67b4e4431929516af355f90ffc1fd60429dcd20b337c3c17d2d62a71c289496217282f0819bc8deba8db5cc5b2915b692defa14d19532a8d1  system-httpd.service
 9cba2f9fc043d8cfb09ce7bcc6bef13194f6708bd0b82b2a360304a66a344d38b7f2641bdbeb0ce85ef9390e0f2ea34feef9d7d2c066ca8e0bd8d1f6108ce1e0  system-nginx.service
 fa445c4a53214524baed4e9c52a5463592a074f88a5a286eacb60d0907c0545f725afde23abd68cf611067add80c2ccb289a381fc5ff6a5f654ea49c81f02fe8  system-sshd.service
