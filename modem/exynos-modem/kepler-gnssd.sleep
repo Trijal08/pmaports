@@ -1,0 +1,24 @@
+#!/bin/sh
+# systemd-sleep hook: stop GNSS navigation before system sleep, restart after.
+# A KEPLER session left running through suspend-to-RAM goes unserved for the
+# whole sleep and can leave the receiver answering but never streaming again.
+marker=/run/kepler-gnssd.paused
+
+case "$1" in
+pre)
+	rm -f "$marker"
+	systemctl -q is-active kepler-gnssd.service || exit 0
+	systemctl kill --kill-whom=main --signal=SIGUSR1 kepler-gnssd.service || exit 0
+	# Wait for the daemon to have sent the stop (up to 3 s).
+	i=0
+	while [ ! -e "$marker" ] && [ "$i" -lt 30 ]; do
+		sleep 0.1
+		i=$((i + 1))
+	done
+	;;
+post)
+	systemctl -q is-active kepler-gnssd.service &&
+		systemctl kill --kill-whom=main --signal=SIGUSR2 kepler-gnssd.service
+	;;
+esac
+exit 0
