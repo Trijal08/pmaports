@@ -2,7 +2,7 @@ maintainer="Trijal Saha <trijalsaha2012@gmail.com>"
 pkgname=device-google-komodo
 pkgdesc="Google Pixel 9 Pro XL"
 pkgver=1
-pkgrel=4
+pkgrel=5
 url="https://postmarketos.org"
 license="MIT"
 arch="aarch64"
@@ -59,6 +59,7 @@ depends="$depends
 makedepends="devicepkg-dev"
 subpackages="$pkgname-audio $pkgname-cutouts $pkgname-haptics $pkgname-plasma-mobile:plasma_mobile"
 source="
+	thermal-usb-pwr.rules
 	deviceinfo
 	kernel-cmdline.conf
 	plasma-mobile-preset.conf
@@ -73,6 +74,10 @@ build() {
 
 package() {
 	devicepkg_package $startdir $pkgname
+
+	# Let the USB connector zone throttle direct charging (see the rule).
+	install -Dm644 "$srcdir"/thermal-usb-pwr.rules \
+		"$pkgdir"/usr/lib/udev/rules.d/80-thermal-usb-pwr.rules
 
 	# Identify the haptic driver to feedbackd and hand the seat's user access
 	# to it. Unconditional because it names the hardware and sets its
@@ -159,6 +164,7 @@ plasma_mobile() {
 }
 
 sha512sums="
+01a2d0589f317b5c287fecde2388995d356cd8ed0bd6898686c0c5687d8c53cb134315d986651ff37ab6cc67b06e0fefdf09cec5e607ae3f6463855a39d33140  thermal-usb-pwr.rules
 9b6da6cecf2210e818d56e723ea0f320a14d341053a9ca7ea92315ababd3e9970a0255de086c531a1d8182e6a00947c2b92c2ae38f4ad06201d4dae9a8926a0f  deviceinfo
 6424780d7eced6f3256f8aa6a27fb217470e08226f15ebb294534477e56572e2b00edff49e66a65bfda13a4aaa204ac407aca71f65a65c23cdeab0f85fddfcc1  kernel-cmdline.conf
 ff68c58b04ebbfeaa342d84c7b6d2b5df928561880f730eddc4cc90d944730005baa17da2bf90c82e1fc44333859ee20c6637945e03e1d1e7c8cd5fb52454fb2  plasma-mobile-preset.conf
