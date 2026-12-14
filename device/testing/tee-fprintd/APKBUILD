@@ -1,8 +1,8 @@
 maintainer="Trijal Saha <trijalsaha2012@gmail.com>"
 pkgname=tee-fprintd
 pkgver=0.1.0_git20261213
-pkgrel=1
-_commit="cf1182202eb7d972d20a25f7622e8ef8a2c90e9b"
+pkgrel=2
+_commit="403830c36414e2b5606871cb79ee9f27fa7086ce"
 pkgdesc="fprintd-compatible daemon for fingerprint sensors behind a TEE"
 url="https://github.com/Trijal08/tee-fprintd"
 arch="aarch64"
@@ -86,5 +86,5 @@ package() {
 		-t "$pkgdir"/usr/lib/systemd/system/
 }
 sha512sums="
-ece44f4fb0c6e8b701cffc20cb9633b91fc589ee37f64951af9aa128a9a2d9606cc395fa29878247343decff82332639840e02935bd6bd39c18a11b21366d740  tee-fprintd-cf1182202eb7d972d20a25f7622e8ef8a2c90e9b.tar.gz
+7d57c408d9a6784d42b9627d81a350cb6a64cc09eff3550dfdefdf2c6bb59a9664f4a631ed168a0c598cf883d2f6f77f08533c0cdd1db6351faf496fc77bba6f  tee-fprintd-403830c36414e2b5606871cb79ee9f27fa7086ce.tar.gz
 "
