@@ -1,0 +1,4 @@
+# The ST54's embedded Secure Element, bound to spidev ("spi:st54spi"): name it
+# /dev/st54spi, as Android's Thales SE HAL expects, and let pcscd (user pcscd)
+# drive it through pcsc-ifd-se-gto.
+SUBSYSTEM=="spidev", ATTRS{modalias}=="spi:st54spi", SYMLINK+="st54spi", GROUP="pcscd", MODE="0660"
