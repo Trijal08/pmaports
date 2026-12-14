@@ -3,7 +3,7 @@
 # Maintainer: Steffen Deusch <steffen@deusch.me>
 pkgname="exynos-modem"
 pkgver=0.1.0_git20261213
-pkgrel=0
+pkgrel=1
 pkgdesc="Userspace daemon for the Exynos S5300/S5400 modem vendor channels"
 url="https://github.com/Trijal08/exynos-modem"
 arch="aarch64"
@@ -26,7 +26,7 @@ subpackages="
 "
 options="net"
 
-_commit="c1fcea588674c0507aa8bf11701446ff3ccdb464"
+_commit="e0f8fa463a91c14c0ae87101b56372f6463dff3b"
 source="
 	$pkgname-$_commit.tar.gz::$url/archive/$_commit.tar.gz
 	caimito-modem-setup.sh
@@ -35,6 +35,7 @@ source="
 	sit-proxy.service
 	99-google-komodo-modem.rules
 	kepler-gnssd.service
+	kepler-gnssd.sleep
 	gpsd.service
 	20-kepler-gnssd.conf
 	exynos-modem-properties.conf
@@ -124,6 +125,8 @@ gnss() {
 		-t "$subpkgdir/usr/sbin"
 	install -Dm644 "$srcdir"/kepler-gnssd.service \
 		-t "$subpkgdir/usr/lib/systemd/system"
+	install -Dm755 "$srcdir"/kepler-gnssd.sleep \
+		"$subpkgdir"/usr/lib/systemd/system-sleep/kepler-gnssd
 	install -Dm644 "$srcdir"/gpsd.service \
 		-t "$subpkgdir/usr/lib/systemd/system"
 	# A board profile is optional: stock rebuilds those records from gps.cfg
@@ -180,13 +183,14 @@ libsamsung_sit_ffi() {
 
 
 sha512sums="
-72f9b8c1818d5a10700f8505231c18ce9bd5a915af3439e70655c8ef1fec86b4fc25e0adc95b210cc61aa0169e210da7ce5f9c49d3248285d1e507e7f7322cf4  exynos-modem-c1fcea588674c0507aa8bf11701446ff3ccdb464.tar.gz
+83f585b1531f244741e93b89b957534e12e6455e99dbd025f6efcc21bf019aedf96190758ba3f551e0496dd582b9606b66fe2887faeea117fe7e2ef5cd1a1b5f  exynos-modem-e0f8fa463a91c14c0ae87101b56372f6463dff3b.tar.gz
 f070053787151f1bff4f8b9dc107145b5bba6ba20ad73cb34286219129155cd0c923a1b0ccf2968ad8ddc6848a221fc03f568b43278b262f7cfe57c2558ebc84  caimito-modem-setup.sh
 582179f103fd22da80aa72071f3c8e6936017560f855fedb07b7715aeac9d9accd2c74d80ecbabf17728ca73e5f75fef030e987cc77a922ee4fce759b6c82d97  pixel-modem-stage.service
 872284e112edf8f7d834b91e6c82e2bc6bfa04119daf04af568c2aaef7defe17ac2ef92ca075938aa6159115ab709551554136f738b4ad3d6f2a389ec109cbe9  exynos-modem.service
 afdba8af1f0e3bb4634c229e5ce51d796468a42f7d032347eef074b9a2ef8b86ceda18dd8b6b4b87f795e6f340c6ba2256bddf084b6ef6d4fb9faa5fae11dc61  sit-proxy.service
 c6c15479f02b172f6f13e969ca3f759a61bbf24e2a6b82267769fa20cfc76e957c0b810654be677f3ccaf78c728497e85f4b5c74352786c45c4cd26374777b96  99-google-komodo-modem.rules
 52125d791b4b636d56cea3428f43703d6bfeac3ab709a39336088bac834f11ad4b70b63772b89d33f92b674f9dcd29c4407c0b3de0bd8a33ad4863b94334f96a  kepler-gnssd.service
+77d735417cfbc5a8f6c1ebd8c87250c5613bcf38e507d89be69e47fc2608e9e2e42f3ed7e69ba8c1a0f948b62ca51f6fc45df97f4dce22b00d5912ab0e4c2498  kepler-gnssd.sleep
 ab41e4071a2791d0699d3c5d7fa00f87ff919e94c5bd24339b63d81e31aa9b528616fa5df469592ade03016004ca5669b3fa091b05bb296cbb6cc423b2759db1  gpsd.service
 8f366cc98955472c908fbb042d8d3fb42019545b2a6c473d679d3078c17ba4de68ff6d9cb78e0494422a10bcf21ef9b05d98e4beac71509ee6a6a560e502f464  20-kepler-gnssd.conf
 4fa00aa444030f94089b6ecbbe62e9b48e85e39f1fda723df03d85660bfa8b8a0d2b76c3a8721880256354f34964f93054ffb23e8c46a866775e99b64357ed6d  exynos-modem-properties.conf
