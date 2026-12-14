@@ -1,0 +1,102 @@
+# Maintainer: Trijal Saha <trijalsaha2012@gmail.com>
+pkgname=pcsc-ifd-se-gto
+pkgver=0_git20261213
+pkgrel=0
+pkgdesc="pcsc-lite reader driver for Gemalto/Thales SPI Secure Elements (libse-gto)"
+url="https://android.googlesource.com/platform/hardware/st/secure_element2"
+arch="aarch64"
+license="Apache-2.0"
+depends="pcsc-lite"
+makedepends_build="make pkgconf"
+makedepends_host="pcsc-lite-dev linux-headers musl-dev"
+# libse-gto is vendored from AOSP hardware/st/secure_element2/esehal/src, where
+# it is the transport of Android's Thales SE HAL; gitiles archives are not
+# byte-stable, so it is carried here verbatim (Apache-2.0, Gemalto/Thales).
+source="ifdhandler.c
+	ifdhandler.map
+	Makefile
+	properties.h
+	android-log.h
+	checksum.c
+	checksum.h
+	compiler.h
+	iso7816_t1.c
+	iso7816_t1.h
+	libse-gto.c
+	libse-gto.h
+	libse-gto-private.h
+	log.c
+	log.h
+	se_gemalto.h
+	spi.c
+	spi.h
+	transport.c
+	transport.h
+	se-gto.conf
+	60-st54-ese.rules
+	"
+builddir="$srcdir/build"
+options="!check pmb:cross-native2"
+
+# Exposes an embedded SE that speaks Gemalto's SPI T=1 (the ST54's Thales eSE on
+# Google Tensor G4 phones) as a PC/SC reader: pcsc_scan, opensc-tool, gp, any
+# PC/SC application.  The SE's own answer to reset is not ISO 7816-3, so the
+# reader presents a T=1 ATR carrying it as the historical bytes.
+
+prepare() {
+	default_prepare
+	mkdir -p "$builddir"/include/se-gto "$builddir"/include/linux \
+		"$builddir"/include/cutils "$builddir"/include/log
+	for f in $source; do
+		case "$f" in
+		*.conf|*.rules) ;;
+		*) cp "$srcdir/$f" "$builddir/" ;;
+		esac
+	done
+	cp "$srcdir"/libse-gto.h "$builddir"/include/se-gto/libse-gto.h
+	cp "$srcdir"/se_gemalto.h "$builddir"/include/linux/se_gemalto.h
+	cp "$srcdir"/properties.h "$builddir"/include/cutils/properties.h
+	cp "$srcdir"/android-log.h "$builddir"/include/log/log.h
+}
+
+build() {
+	local cc="$CC"
+	# cross-native2: the host compiler, against the target sysroot
+	[ "$CBUILD" != "$CHOST" ] && cc="${CHOST}-gcc --sysroot=$CBUILDROOT"
+	make CC="$cc" CFLAGS="$CFLAGS" LDFLAGS="$LDFLAGS" \
+		PCSC_CFLAGS="-I${CBUILDROOT:-}/usr/include/PCSC"
+}
+
+package() {
+	install -Dm755 libifd-se-gto.so \
+		"$pkgdir"/usr/lib/pcsc/drivers/serial/libifd-se-gto.so
+	install -Dm644 "$srcdir"/se-gto.conf \
+		"$pkgdir"/etc/reader.conf.d/se-gto.conf
+	install -Dm644 "$srcdir"/60-st54-ese.rules \
+		"$pkgdir"/usr/lib/udev/rules.d/60-st54-ese.rules
+}
+
+sha512sums="
+d4a6d06ab7a67976295d06159cb30c34832d6ce65785396285e5df31f814c5ad2d8b81eec391ea8a089c1073a8a63404889533c98c76fd8eb5bd7b1a667702a3  ifdhandler.c
+53188b7c12cd4b3d6b8a592b1a8bf796eaaaa84cd8539bcda3e0fe659e1beb9915ece47830bb3dddfa5dc94e51fb1516b7f85a6d02a1c60f38fa1be6a269c4e5  ifdhandler.map
+2a5ac07ba51113f68bd347944c3b166af3eaf3ed535a9840f2d3ff744f6d14774d583d694086c702108b329c0b8981d0693ecb1a2ef1770bd2b142341f7ffc46  Makefile
+0449746d6148a5e5c0b9df5dcdf3baeda37fa9b601254c82724efbe2f40826f9750c4166197346ad56857da02887d56177aafb16df700465c8a0d590b49614db  properties.h
+83d49eb3ef4280f6c032fa956e4ccb6ea6769b218dc0fe349477c4a30eae1d5d5ae9d5907d4145f65fc53da22dc7e1ee772c10be9a2681d1fad86623ef9ba5c7  android-log.h
+f699861336847cec069f311e9ed3cfacb7a2e38cc0c02a2e92c441a864a7190836ce23ebde5fabb502b282c85540c779600b6d5192f7adf28b1e17976726f6b7  checksum.c
+f5bb6b3f86d3315f169697c2aaa801eefa5d5c34d4099ce1f9759c62ce949ddef853f0eeac209884b6322a100c518c988b101df8aa2dd6a75b7116deae87a8d2  checksum.h
+e9189c906906377c3c717e4eb25cda0cae9be5b1e006626697275b73014a7cf498ee0496c1394792fc160dffa732ae399cd418088cd7ef9d0210228d301b1434  compiler.h
+dad4c8ab8d3ba0fa72963d1fb34e250059d15cad0e5b8728cd437e823d899d600c1d797566246891353f7b071ea4d76db5e7870c0b8c03467bc56cfebf59e470  iso7816_t1.c
+aa40b45cd99faa48acbc5b3c0314dbf8104d4fb713f7d93d23dccdcea404b40fc429e8cffd2abe8b11c36ec2a7b29f37882104e8123c4218654374dfcff278b4  iso7816_t1.h
+87c4705ab5ca7388a27d3069851b230868f6dd290d1212562fb91495049371fb4e094458cdc00e7b18c7ff312c86924fe12387e18a43ba515b2e2dd94b07478d  libse-gto.c
+f5584ea5893bf0c7b38eb72f55faa1677fd0be62434ed76ea88c2b0dde0af6512a8f94ba329c05308433f2872a5c9a907e614e41c2f43709df1af3d707917bee  libse-gto.h
+9f1e1ff5fa22d97b57945cf1e354fb30a2808c2a455cb1c1266f5b05f76c3a6d17a3cc98044ad9ac13a10f868f831dc6bc80c597a5a86eb31516af5429166600  libse-gto-private.h
+71b57c2babb2d5ba7daaf0e8794bb8ddcedb2b2ed0c6aba13113963b538b7bcaa8d255e87c73a63d714207174c74b0ed010c87c94fc99cb56d757149f96137bc  log.c
+64042d752fca4df3d3675c2bc524aaee34ebf485d89fc38b4d6553820c22cbba5ebf04f6094498302cfef4ff88e08249670cef4c272d4a22937b7bf496503fb5  log.h
+99c8fd4b36c6bd5122498d2450162fa7c1fe50ae7c502f4726c77be817cb053045942f0f6e091654d8e2e481d900943d78429a556615e18289b3303c293cecf8  se_gemalto.h
+d5b7bf6817183632ea33a53135493f0f3f6eaef2983aba4997449d0261bbbfdc3171b31618273ed615a2e795285f14d97bfd64fa65b2f1e4570e143eb8533233  spi.c
+17f735c0b184e3753462d31efae98397531f7440aa73419d7d5b2653c60423e9046a20495b3df045759134079f6350e631d320e887ba2a68b35c6e0a0b37fb79  spi.h
+2625ef89b3abb89e17255cd60980faaa418e52f8550edf5b8178a153e0e7178715c22c5a942eba8ffa579065337fea59f3f542ddaab3ff0f470053c9bc09c47b  transport.c
+eae9d077752a4fc996b1512b7108294477182863c2dde17faf99db8aa130bb6b46675ebb0edde67fb5d31235e6a8376ad0b74ce39d9e26d4c1920cbb88829032  transport.h
+bdb67c925fa75dfcdeff5ea19f87f6ef635bf327cea293859a0451d93152d4437d0e3e06ff71e6848f55c8653b9fe3dd14d5271a51aa4385debb9d7ffe2621fa  se-gto.conf
+0c5c21fe42b95893793078bdccd57215b45f8c6fec80d0389fb7316fcde3d04742faa9f78a0d7a8e4d7ed46b22969df62ce036f73309d89dc93ee25bf3f67a07  60-st54-ese.rules
+"
