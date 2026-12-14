@@ -1,0 +1,4 @@
+# The USB connector zone throttles direct charging through the LN8411's
+# cooling device, which is not a power actor: the default power allocator
+# governor would ignore it. Step it instead.
+ACTION=="add", SUBSYSTEM=="thermal", KERNEL=="thermal_zone*", ATTR{type}=="usb-pwr-thermal", ATTR{policy}="step_wise"
