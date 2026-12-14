@@ -1,6 +1,6 @@
 #
 # Automatically generated file; DO NOT EDIT.
-# Linux/loongarch 7.3.8 Kernel Configuration
+# Linux/loongarch 7.3.9 Kernel Configuration
 #
 CONFIG_CC_VERSION_TEXT="Alpine clang version 23.1.7"
 CONFIG_GCC_VERSION=0
@@ -299,7 +299,7 @@ CONFIG_PERF_EVENTS=y
 CONFIG_SYSTEM_DATA_VERIFICATION=y
 # CONFIG_PROFILING is not set
 CONFIG_RUST=y
-CONFIG_RUSTC_VERSION_TEXT="rustc 1.100.1 (20ddd0171 2026-11-25) (Alpine Linux Rust 1.100.1-r1)"
+CONFIG_RUSTC_VERSION_TEXT="rustc 1.100.1 (20ddd0171 2026-11-25) (Alpine Linux Rust 1.100.1-r2)"
 CONFIG_BINDGEN_VERSION_TEXT="bindgen 0.73.2"
 CONFIG_TRACEPOINTS=y
 
