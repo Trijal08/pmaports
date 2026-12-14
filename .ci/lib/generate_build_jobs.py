@@ -133,11 +133,6 @@ class Device:
         return supported_devices
 
 
-class ArchTagSet(set):
-    def update(self, iterable):
-        super().update(Arch.from_arch_field(iterable).intersection(Arch.supported_binary()))
-
-
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
@@ -164,7 +159,7 @@ if __name__ == "__main__":
     supported_devices = Device.supported_devices()
     print(f"Supported devices: {[d for d in supported_devices.values()]}")
 
-    archs = ArchTagSet()
+    archs = set()
     devices_under_test = set()
     packages_modified = set()
     # Get and print modified packages
@@ -179,12 +174,13 @@ if __name__ == "__main__":
             continue
         apkbuild = pmb.parse.apkbuild(path)
         packages_modified.add(apkbuild["pkgname"])
-        archs.update(apkbuild["arch"])
+        pkg_arches = Arch.from_arch_field(apkbuild["arch"]).intersection(Arch.supported_binary())
+        archs.update(pkg_arches)
 
         # Add all the devices found in CI that depend on the package that got
         # modified
         for device in supported_devices.values():
-            if apkbuild["pkgname"] in device.dependencies:
+            if device.arch in pkg_arches and apkbuild["pkgname"] in device.dependencies:
                 devices_under_test.add(device)
 
         # Test all devices when the test package itself is modified
@@ -193,11 +189,11 @@ if __name__ == "__main__":
 
     if common.commit_message_has_string("[ci:skip-build]"):
         print("User requested skipping build, skipping build")
-        archs = ArchTagSet()
+        archs = set()
         devices_under_test = set()
     if common.all_committed_by_merge_bot():
         print("All commits in branch committed by merge bot, skipping build")
-        archs = ArchTagSet()
+        archs = set()
         devices_under_test = set()
     if common.commit_message_has_string("[ci:skip-hw-ci]"):
         print("User requested skipping HW-CI jobs, skipping them")
