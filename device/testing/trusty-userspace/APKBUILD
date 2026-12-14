@@ -1,8 +1,8 @@
 maintainer="Trijal Saha <trijalsaha2012@gmail.com>"
 pkgname=trusty-userspace
 pkgver=0_git20261213
-pkgrel=1
-_commit="bf71ac4c4115029f9b0b921b2c803344adfd5b2f"
+pkgrel=2
+_commit="337314294a9b640ee2590d13d1de6ce6db9db125"
 pkgdesc="AP-side userspace for the Trusty TEE on Google Tensor G4 phones"
 url="https://github.com/Trijal08/komodo-tee"
 arch="aarch64"
@@ -122,7 +122,7 @@ _qbt_udfps() {
 		"$subpkgdir"/usr/lib/systemd/system-preset/80-qbt-udfps.preset
 }
 sha512sums="
-983b3477a63351b8fd6bd56f1020cbf12ab6cf1f68d01eb34878e39cf430cdb24040a03488cde97859d091b6e3af25359b63aae890fe5ca419980119abedcb6c  komodo-tee-bf71ac4c4115029f9b0b921b2c803344adfd5b2f.tar.gz
+ea31ca474b5358b93c655cab9235b627fdd4c6213a0d1d86148794085f21e53daa6a40512bf3f7c6447ab994a5bdd7808fce48f32a635ef3597f35a8feeb2082  komodo-tee-337314294a9b640ee2590d13d1de6ce6db9db125.tar.gz
 b9efc388e697d27d5221084424f06a6c671be516c5b7a359980729f6f19398971613fdff6c53f105b35dbb10da0905f5922cf533b139c42a1f8b3d0fc50297b3  trusty-userspace.service
 887f37f656129cd0a5c5a27df8dfebc6e4370e73d42eea9bce444327aaaf6035f10073ead0c0aa37a60e588a3602a520f5ab031f1459b8815c60bc02351b96c3  80-trusty-userspace.preset
 1eeb9c49b3728221c49c89826792567e56bef09c012529d9132bf40921d20ccdf5579c71a75795dfc90f0d1310a61cc5ab672f9814319a41f2ebde57f5263d88  qbt-udfps.service
