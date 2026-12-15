@@ -2,12 +2,18 @@ maintainer="Trijal Saha <trijalsaha2012@gmail.com>"
 pkgname=device-google-caiman
 pkgdesc="Google Pixel 9 Pro"
 pkgver=1
-pkgrel=5
+pkgrel=6
 url="https://postmarketos.org"
 license="MIT"
 arch="aarch64"
 options="!check !archcheck"
+# alsa-ucm-conf-zumapro is here as well as in the audio subpackage because the
+# subpackage alone does not get it installed: alsa-utils wants alsa-ucm-conf,
+# apk settles that with the stock package, and then skips the subpackage as
+# conflicting without a word, whatever the provider priority.  That leaves the
+# amplifiers at zero gain, no microphone and no call audio.
 depends="
+	alsa-ucm-conf-zumapro
 	trusty-userspace
 	pcsc-ifd-se-gto
 	qbt-udfps
