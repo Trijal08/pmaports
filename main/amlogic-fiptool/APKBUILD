@@ -1,12 +1,12 @@
 maintainer="Ferass El Hafidi <funderscore@postmarketos.org>"
 pkgname=amlogic-fiptool
 pkgver=2015.01
-pkgrel=1
+pkgrel=2
 pkgdesc="Amlogic FIP utility for S905, extracted from downstream U-Boot sources"
 url="https://postmarketos.org"
 arch="all"
 license="BSD-3-Clause"
-makedepends="$depends_dev
+makedepends="
 	bsd-compat-headers
 	swig
 "
@@ -21,9 +21,8 @@ build() {
 }
 
 package() {
-	mkdir -p "$pkgdir"/usr/bin
-	install -Dm755 -t "$pkgdir"/usr/bin \
-		"$builddir"/tools/fip_create/fip_create
+	install -Dm755 tools/fip_create/fip_create \
+		-t "$pkgdir"/usr/bin
 }
 
 sha512sums="
