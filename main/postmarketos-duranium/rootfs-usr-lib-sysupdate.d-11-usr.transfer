@@ -3,7 +3,7 @@ ProtectVersion=%A
 
 [Source]
 Type=url-file
-Path=https://duranium.postmarketos.org/images/%M_%W_%w/
+Path=https://duranium.postmarketos.org/images/%M/%w/immutable/%W/
 MatchPattern=%M_%W_%w_@v.usr-%a.@u.raw.zst
 
 [Target]
