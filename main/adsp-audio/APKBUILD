@@ -1,23 +1,21 @@
 maintainer="Luca Weiss <luca@lucaweiss.eu>"
 pkgname=adsp-audio
-pkgver=1
-pkgrel=5
+pkgver=2
+pkgrel=0
 pkgdesc="Init script for enabling the adsp audio subsystem (downstream Android kernels)"
-url="https://gitlab.postmarketos.org/postmarketOS/pmaports"
+url="https://gitlab.nura.eco/nura/pmaports"
 arch="noarch"
 license="GPL-3.0-or-later"
-source="$pkgname.initd"
+install="$pkgname-openrc.post-install"
 subpackages="$pkgname-openrc"
+source="$pkgname.initd"
+builddir="$srcdir/"
 # no tests
 options="!check"
 
 package() {
-	install -Dm755 "$srcdir"/$pkgname.initd "$pkgdir"/etc/init.d/adsp-audio
-}
-
-openrc() {
-	install="$subpkgname.post-install"
-	default_openrc
+	install -Dm755 "$pkgname".initd \
+		"$pkgdir"/etc/init.d/adsp-audio
 }
 
 sha512sums="
