@@ -1,0 +1,23 @@
+maintainer="Ingo Reitz <9l@9lo.re>"
+pkgname=firmware-google-rauru
+pkgver=1
+pkgrel=0
+pkgdesc="Firmware for MediaTek MT8196 Rauru Chromebooks"
+url="https://gitlab.nura.eco/9lore/firmware-google-rauru"
+arch="aarch64"
+license="proprietary"
+options="!check !strip !archcheck !tracedeps pmb:cross-native"
+
+_commit="1809ff614304077a0bbc3d3560df746ca265fe7d"
+source="$pkgname-$_commit.tar.gz::$url/-/archive/$_commit/firmware-google-rauru-$_commit.tar.gz"
+
+builddir="$srcdir/$pkgname-$_commit"
+
+package() {
+	mkdir -p "$pkgdir"/usr/lib
+	cp -r firmware "$pkgdir"/usr/lib/firmware
+}
+
+sha512sums="
+12156018c29d91fd64ca93bd357fc1db5cce1a56b6bad13b5f3f0c41a670334494851c77c02c4e87815897a8d559af2e37cb444a3b0c8e505e4070d8f9ea7d9c  firmware-google-rauru-1809ff614304077a0bbc3d3560df746ca265fe7d.tar.gz
+"
