@@ -1,6 +1,7 @@
 # Reference: https://postmarketos.org/uipkg
 # Co-Maintainer: Pablo Correa Gomez <pabloyoyoista@postmarketos.org>
 # Co-Maintainer: Achill Gilgenast <achill@achill.org>
+# Co-Maintainer: Ferass El Hafidi <funderscore@postmarketos.org>
 maintainer="Stefan Hansson <newbyte@postmarketos.org>"
 pkgname=postmarketos-ui-phosh
 pkgver=36
