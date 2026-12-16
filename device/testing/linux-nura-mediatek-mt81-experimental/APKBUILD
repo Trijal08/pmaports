@@ -1,0 +1,82 @@
+# Co-Maintainer: WeirdTreeThing <bradyn127@protonmail.com>
+maintainer="Ingo Reitz <9l@9lo.re>"
+pkgname=linux-nura-mediatek-mt81-experimental
+pkgver=7.3.0_git20261217
+pkgrel=0
+pkgdesc="Experimental close to mainline kernel for very recent MediaTek Chromebooks"
+arch="aarch64"
+_flavor="${pkgname#linux-}"
+url="https://kernel.org"
+license="GPL-2.0-only"
+options="!strip !check !tracedeps
+	pmb:cross-native
+	"
+makedepends="
+	bison
+	clang
+	clang-libclang
+	devicepkg-dev
+	elfutils-dev
+	findutils
+	flex
+	linux-headers
+	gzip
+	lld
+	llvm
+	lz4
+	openssl-dev
+	pahole
+	perl
+	postmarketos-installkernel
+	python3
+	rsync
+	rust
+	rust-bindgen
+	rust-src
+	rustfmt
+	xz
+	zstd
+"
+
+_carch="arm64"
+
+# Source
+_config="config-$_flavor.$arch"
+_commit="b921b8b157388f317f91634c77e6a5c2c42e3fc5"
+source="
+	$pkgname-$_commit.tar.gz::https://codeberg.org/cabochon/linux/archive/$_commit.tar.gz
+	$_config
+"
+builddir="$srcdir/linux"
+
+prepare() {
+	default_prepare
+	cp "$srcdir/$_config" .config
+}
+
+build() {
+	unset LDFLAGS
+	make ARCH="$_carch" LLVM=1 \
+		KBUILD_BUILD_VERSION="$((pkgrel + 1 ))-$_flavor"
+}
+
+package() {
+	mkdir -p "$pkgdir"/boot
+
+	make zinstall modules_install dtbs_install \
+		ARCH="$_carch" \
+		LLVM=1 \
+		INSTALL_PATH="$pkgdir"/boot \
+		INSTALL_MOD_PATH="$pkgdir"/usr \
+		INSTALL_MOD_STRIP=1 \
+		INSTALL_DTBS_PATH="$pkgdir"/boot/dtbs
+	rm "$pkgdir"/usr/lib/modules/*/build
+
+	install -D "$builddir"/include/config/kernel.release \
+		"$pkgdir"/usr/share/kernel/$_flavor/kernel.release
+}
+
+sha512sums="
+d2fe358fcd92286015554815bc3a34e56fc250256f3899b07ad683b6eb9d602daae2b5ce680f59cef472683ade57b3eabeb4b908fa6b258a0ee81c27e4c9401f  linux-nura-mediatek-mt81-experimental-b921b8b157388f317f91634c77e6a5c2c42e3fc5.tar.gz
+addfecefee83a6d893a632186be86af4cd399215ee23469f922b24f4e48ebe27c454ffd564f843d2ccd6fc2e060beed4f8a894c89de982ef2dd5bf8abca09f96  config-nura-mediatek-mt81-experimental.aarch64
+"
