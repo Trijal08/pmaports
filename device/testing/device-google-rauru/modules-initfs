@@ -1,0 +1,8 @@
+panel-edp
+hid-generic
+hid-multitouch
+i2c-hid-of
+i2c-hid-of-goodix
+i2c-hid-of-elan
+elan-i2c
+cros-ec-keyb

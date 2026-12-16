@@ -1,0 +1,3 @@
+# MediaTek MT7925 Bluetooth (0489:e111) collides with a Lenovo IdeaTab
+# entry in libmtp's hwdb and shows up as a portable media player.
+ACTION!="remove", SUBSYSTEM=="usb", ATTRS{idVendor}=="0489", ATTRS{idProduct}=="e111", ATTRS{manufacturer}=="MediaTek Inc.", ENV{ID_MEDIA_PLAYER}="", ENV{ID_MTP_DEVICE}=""

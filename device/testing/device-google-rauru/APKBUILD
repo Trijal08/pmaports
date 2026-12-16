@@ -1,0 +1,47 @@
+# Co-Maintainer: WeirdTreeThing <bradyn127@protonmail.com>
+maintainer="Ingo Reitz <9l@9lo.re>"
+pkgname=device-google-rauru
+pkgdesc="Google Rauru Chromebooks"
+pkgver=1
+pkgrel=0
+url="https://postmarketos.org"
+license="MIT"
+arch="aarch64"
+options="!check !archcheck"
+depends="
+	alsa-ucm-conf
+	depthcharge-tools
+	firmware-google-rauru
+	linux-firmware-arm
+	linux-firmware-mediatek
+	linux-nura-mediatek-mt81-experimental
+	postmarketos-base
+	postmarketos-cros-common
+	soc-mediatek-mt8183
+"
+makedepends="devicepkg-dev"
+source="
+	deviceinfo
+	kernel-cmdline.conf
+	modules-initfs
+	70-mtk-bt-not-mtp.rules
+"
+
+build() {
+	devicepkg_build $startdir $pkgname
+}
+
+package() {
+	devicepkg_package $startdir $pkgname
+
+	# MT7925 BT (0489:e111) is falsely recognised as a MTP device
+	install -Dm644 "$srcdir"/70-mtk-bt-not-mtp.rules \
+		"$pkgdir"/usr/lib/udev/rules.d/70-mtk-bt-not-mtp.rules
+}
+
+sha512sums="
+93cc6e596b020e4d624a76fde5599ce816e879ebfe1da4ba2f7f29a8557d0be63d6899106b5a3cb5f4f9df62418e8e399daf834bfbec52005d0ed7b3f8d3e8a9  deviceinfo
+97e88eaa9b8e7989a20d2572479fe5d1fe0284de862da11c91b1f347099d5704673837db01a6b0c289fee0a2d7236f64fba31fd6001475f957c23203e34fd6fb  kernel-cmdline.conf
+935482cff8f3846f75936fec2991652b10fd94445ab1d8c89d91114815164b8b53773f8411239de6d00d55eda4403f89f188477872d5ab739f5d20d32dce7f32  modules-initfs
+699f68bf2483ccdb4ec365233541aa7fcf2f728384ddcc639efbb2c9062e9a8662ea6e62fa15b7b667d1ee092403176550456904272214df997cecd011485f99  70-mtk-bt-not-mtp.rules
+"
