@@ -2,14 +2,15 @@
 maintainer="Ferass El Hafidi <funderscore@postmarketos.org>"
 pkgname=device-bananapi-bpi-cm4-cm4io
 pkgdesc="BananaPi BPI-CM4IO Baseboard with BPI-CM4"
-pkgver=6
+pkgver=7
 pkgrel=0
-url="https://postmarketos.org"
+url="https://nura.eco"
 license="MIT"
 arch="aarch64"
 options="!check !archcheck"
 depends="
 	linux-firmware-meson
+	linux-firmware-rtlwifi
 	linux-postmarketos-amlogic
 	postmarketos-base
 	soc-amlogic-aarch64
