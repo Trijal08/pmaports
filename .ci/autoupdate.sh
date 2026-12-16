@@ -76,9 +76,14 @@ update_linux_next() {
 	# Update the checksums
 	pmbootstrap checksum linux-next
 
-	for arch in aarch64 armv7 loongarch64 ppc64le riscv64 x86_64; do
+	arches="aarch64 armv7 loongarch64 ppc64le riscv64 x86_64"
+
+	for arch in $arches; do
 		# Regenerate the configuration
 		pmbootstrap --details-to-stdout kconfig generate linux-next --arch $arch
+	done
+
+	for arch in $arches; do
 		# Ensure it builds
 		pmbootstrap --details-to-stdout build linux-next --arch $arch
 	done
