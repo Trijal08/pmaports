@@ -1,6 +1,6 @@
 maintainer="Clayton Craft <clayton@craftyguy.net>"
 pkgname=postmarketos-duranium
-pkgver=33
+pkgver=34
 pkgrel=0
 pkgdesc="Configuration for building and booting immutable postmarketOS images"
 url="https://wiki.postmarketos.org/wiki/Duranium_(Immutable_postmarketOS)"
@@ -45,7 +45,6 @@ _source644="
 	etc/crypttab
 	etc/profile.d/99-duranium-path.sh
 	usr/lib/modprobe.d/no-firmware.conf
-	usr/lib/repart.d/00-esp.conf
 	usr/lib/repart.d/10-usr-verity.conf
 	usr/lib/repart.d/11-usr.conf
 	usr/lib/repart.d/20-usr-verity.conf
@@ -261,12 +260,11 @@ sha512sums="
 ac441c8a690b89a92c2d7db37145e54d918bb9838a45cf76d20de82d46848a80477a8035d9cbaa39fb6ea4747c2762789f71736aa11a78e3adcca0c339dc5677  rootfs-etc-crypttab
 f9caabc02dfc9bbaf75c799105bf41b9bcea8ed358b2cdd7859be077638c4d5bad086349e1a56190f8686b6c5af2a88fbe684945fb8a71af0cd89d710c6ef5c1  rootfs-etc-profile.d-99-duranium-path.sh
 88f1a28f6ffffe10391e5c4b9dbfd9f93cd8664876c0653d45180bcb0e6e95814ba78a3275de022430ceebb365e66d691066b7fb66aa92265d7c0a01bfe36cf6  rootfs-usr-lib-modprobe.d-no-firmware.conf
-b0f320f2ea81c29fa9030abac998e725e098c74bb2ffb76ee2711da4c88615ad46a0e5359b98198648879551781580a0128b57a2ef1ca6a3e03448b01f533065  rootfs-usr-lib-repart.d-00-esp.conf
-b2076a208e389605b8c5d3ad7ae2413c70b303a90f94ca7e330cc02b7a2ae6602b78d7b8d95ed22d1326ebcac5549f41c41dd752a259e625e0641b5499800628  rootfs-usr-lib-repart.d-10-usr-verity.conf
+75abb77c785f6f3905a6a5f2275cd6e937215e2212dc921045c5837dba161830d45a8526021a994d2f3051b84bccfe775d56b701781227cad51da223a382c0ea  rootfs-usr-lib-repart.d-10-usr-verity.conf
 191113460d1329ebd1b247ce2d84666812180b1bebc3599e19c8745a3eb3ebcee338981002de1af23832a76888caeb92fa829d9ab9d9547bc719e464440fc4f7  rootfs-usr-lib-repart.d-11-usr.conf
 730aa98894ec4586d5a97b2faed5ec30ae6679b9ebf4e6dd7e1d4f039279691040232ba30d0f88b4a2696131618b17753d0d8262b88d4ff6f1f120cbd0d22acd  rootfs-usr-lib-repart.d-20-usr-verity.conf
 d88e87fb22b8efdc2617e8a3d52102032ce2b0dbde0e7d40a8d7679f507acc9cea271faa7004f96611631dfa0351cd5175dc1574f907176c9e4ebc5561b9a6d6  rootfs-usr-lib-repart.d-21-usr.conf
-5764a6f473ee4c1966bbb51c9d4a69fcb84fce967a20bb7f30bf3dae146b7360f50d66f1852a8985da705df4e546c6261e4d285f8de936d1e8f54a5cbd066983  rootfs-usr-lib-repart.d-30-root.conf
+84036b008042766e89bc02ecb7d77b52f80973a385a21faa1fbb2348ff0c216c302e29bd52c6cb40e5e547ad58aa955e06a9e94bd2ca0c512903a200f44c9a63  rootfs-usr-lib-repart.d-30-root.conf
 16984590f17c25be2f45444d8035c8c3a9035e3f52219a3e57e5bab93325acf0fdd50e03cd8a99da44c2adf4fd6234da73de63393582bff456bb128501da6211  rootfs-usr-lib-systemd-confext.conf
 d7c12e2d5d5dbf437f3b76ce50bd7ce129c866007f978bcf1fb43e0ac2aa86a7d6f5d0138da0483f054b9dfc1c37d6ecd1b9c43deeaa989c6e303164c2c1b1bf  rootfs-usr-lib-systemd-initrd-preset-80-duranium.preset
 cd106f732dcbe2251136ad33fb24d08dc96aad2f9a2c9da27ed60e113c61cfac0ca51907388f0112b5b0d7285164f18a0068bfb7d0941a0cac040e7becc48c63  rootfs-usr-lib-systemd-system-preset-80-duranium.preset
