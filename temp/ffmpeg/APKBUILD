@@ -2,7 +2,8 @@
 # decoding work for 10-bit video (v4l2-m2m-p010.patch) and faster to read for
 # players that copy the frames (v4l2-m2m-cached.patch), or let them not copy at
 # all (v4l2-m2m-drm-prime.patch), with the right colours and brightness for HDR
-# (v4l2-m2m-hdr-metadata.patch)
+# (v4l2-m2m-hdr-metadata.patch). Also adds the kind of decoder that leaves parsing
+# to userspace, for AV1 (v4l2-request-av1.patch)
 # Contributor: Sergei Lukin <sergej.lukin@gmail.com>
 # Contributor: Łukasz Jendrysik <scadu@yandex.com>
 # Contributor: Jakub Skrzypnik <j.skrzypnik@openmailbox.org>
@@ -10,7 +11,7 @@ maintainer="Achill Gilgenast <achill@achill.org>"
 pkgname=ffmpeg
 _pkgver=9.1
 pkgver=9999$_pkgver
-pkgrel=2
+pkgrel=3
 pkgdesc="Complete and free Internet live audio and video broadcasting solution for Linux/Unix"
 url="https://ffmpeg.org/"
 arch="aarch64"
@@ -27,6 +28,7 @@ makedepends_host="
 	aom-dev
 	bzip2-dev
 	dav1d-dev
+	eudev-dev
 	fontconfig-dev
 	freetype-dev
 	fribidi-dev
@@ -96,6 +98,7 @@ source="https://ffmpeg.org/releases/ffmpeg-$_pkgver.tar.xz
 	v4l2-m2m-cached.patch
 	v4l2-m2m-drm-prime.patch
 	v4l2-m2m-hdr-metadata.patch
+	v4l2-request-av1.patch
 	"
 builddir="$srcdir/ffmpeg-$_pkgver"
 options="!check pmb:cross-native2" # tests/data/hls-lists.append.m3u8 fails
@@ -314,6 +317,7 @@ build() {
 		--enable-pthreads \
 		--enable-shared \
 		--enable-sndio \
+		--enable-v4l2-request \
 		--enable-vaapi \
 		--enable-vdpau \
 		--enable-version3 \
@@ -414,4 +418,5 @@ sha512sums="
 53579178e613dda6829f4217d02107523e3ea9d3b143eb0662228670fbc1d117061a2c17f81dd9797ceb53116e5c75aef9b8b23aebdf7298af25fd3651d8b958  v4l2-m2m-cached.patch
 7789eddf3225ba09123c728b3ea40dc4fa795636d569bc1907393f06374225049c064ca861fe2a231a8a2fc6f6863cd222ff4980b104ab55812fa0237119cda1  v4l2-m2m-drm-prime.patch
 31e12580eb6fec147f9cd6757f9af5966acc53d516be56681ee985562aee5b34b9c83e4b930c614c8fe28cfbcb757084f02d1001a4c75af66cf20b415e08391a  v4l2-m2m-hdr-metadata.patch
+8eb18bf1eae196db8ab762c4c448eff7f4822e8f9c4ab5d84ec99a981162ebb590e02ffc9c202d4640a81fe51374230898cf4ef77ced39f768abe57123ffe121  v4l2-request-av1.patch
 "
