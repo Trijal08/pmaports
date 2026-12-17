@@ -3,7 +3,7 @@
 # Co-Maintainer: Stefan Hansson <newbyte@postmarketos.org>
 maintainer="Dang Huynh <dang.huynh@mainlining.org>"
 pkgname=linux-pine64-pinetab2
-pkgver=7.3.1
+pkgver=7.3.9
 pkgrel=0
 _danctnix_kernel_rel=1
 pkgdesc="Pine64 PineTab 2 mainline"
@@ -74,7 +74,7 @@ package() {
 }
 
 sha512sums="
-eac8912be329999150a71257adc513e6a52891d122641943c3a440f775267705eff0b275b4d90d5298518ca638ab48fc2b7c3ee109d82f0bb34a1ac081e9c3a2  linux-7.3.1.tar.xz
-cafe6e7d82e5f4ca1bcbad4c3e4f563abfd5492c156cf77d0efd55bc1fd09553a51be58371ae9a232d9201ae5d6c87658b758de5a3ac86aedf937827499b22a9  v7.3.1-danctnix1.patch.zst
-f51599c263644d96eb481462179e2870814d5b391b34ed401055c074068d81d9e95d97859e2f79036834c6727eadaf9698b9edc15dbb1e3686b952ee6c0eede5  config-pine64-pinetab2.aarch64
+69b2e991c5343886a690e254f6621514cac09b8d9be33941105cf9d094c21eec184529937c0cbaac2ab36008694d915daa99a30ba91a1d15b9112e7e20b7118d  linux-7.3.9.tar.xz
+9bd6ee1473b5aa7bb5105f2db0a487fe9f67b5f6c8d62e868c5e08ac89eb8391d561e4d1ef84ebfef8e769f9b437dc1872ceb60a81d2bade880334be79ff5a87  v7.3.9-danctnix1.patch.zst
+320ade424855f49b3c018f29da118e2ebff7af9eb20667bcc1dad4d916b77a69075336515e5ac99938e093ac0f3c0dbfe5b9881b5cb066a031c71afaf19b04fd  config-pine64-pinetab2.aarch64
 "
