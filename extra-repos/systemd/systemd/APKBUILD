@@ -14,7 +14,7 @@
 
 maintainer="Clayton Craft <craftyguy@postmarketos.org>"
 pkgname=systemd
-pkgver=263_rc2
+pkgver=263
 _pkgver="${pkgver/_/-}"
 # pkgrel must match systemd-stage0!
 pkgrel=0
@@ -754,6 +754,6 @@ _resolve_packages() {
 
 
 sha512sums="
-c4fea0d15c4eb06bc91c88ef4f93c02f75a744aca361560c3d9c737fe8a15ddbe919f58050fa02e74afb582a15b70d8d01203f583e430af5685458aaadc135f4  systemd-263_rc2.tar.gz
+0ae47a48b6a468049a9c457a4aaf2de0790b736bd26aa5cfb49d321d92f21d1cca93669a3a609bc6c9fa99e0f9f7bd8e498955b6552a88f85bc779b497381bd0  systemd-263.tar.gz
 81c897fed8a3fbfb67ec591b2398a5d65e4af1b3ef379376c157c98d71f085b707f8ebc896d5571a94f99f8fc84fd6b43e3b879ca9b0d57fc6c4596034c7a777  wired.network
 "
