@@ -1,7 +1,7 @@
 # Forked from Alpine for temporary downstream patches, which make V4L2 hardware
 # decoding work for 10-bit video (v4l2-m2m-p010.patch) and faster to read for
 # players that copy the frames (v4l2-m2m-cached.patch), or let them not copy at
-# all (v4l2-m2m-drm-prime.patch), with the right brightness for HDR
+# all (v4l2-m2m-drm-prime.patch), with the right colours and brightness for HDR
 # (v4l2-m2m-hdr-metadata.patch)
 # Contributor: Sergei Lukin <sergej.lukin@gmail.com>
 # Contributor: Łukasz Jendrysik <scadu@yandex.com>
@@ -10,7 +10,7 @@ maintainer="Achill Gilgenast <achill@achill.org>"
 pkgname=ffmpeg
 _pkgver=9.1
 pkgver=9999$_pkgver
-pkgrel=1
+pkgrel=2
 pkgdesc="Complete and free Internet live audio and video broadcasting solution for Linux/Unix"
 url="https://ffmpeg.org/"
 arch="aarch64"
@@ -413,5 +413,5 @@ sha512sums="
 9f987c0dc46d7322bc034f8675e98087ab8bb35087325b5263922f23f6bdefdf5398db9b058e80d4c2b393bbe1946e21ef48391035f7251a1b0f2d39b3f56b5e  v4l2-m2m-p010.patch
 53579178e613dda6829f4217d02107523e3ea9d3b143eb0662228670fbc1d117061a2c17f81dd9797ceb53116e5c75aef9b8b23aebdf7298af25fd3651d8b958  v4l2-m2m-cached.patch
 7789eddf3225ba09123c728b3ea40dc4fa795636d569bc1907393f06374225049c064ca861fe2a231a8a2fc6f6863cd222ff4980b104ab55812fa0237119cda1  v4l2-m2m-drm-prime.patch
-9ddc8f58636c85f7650380aabbd17ab8c51ef5bdd6e2a52db629f72c72ccad58d4d929144c7b4cc8b963a0d81b52327dde2795444dbef75a1d6ed244547646ce  v4l2-m2m-hdr-metadata.patch
+31e12580eb6fec147f9cd6757f9af5966acc53d516be56681ee985562aee5b34b9c83e4b930c614c8fe28cfbcb757084f02d1001a4c75af66cf20b415e08391a  v4l2-m2m-hdr-metadata.patch
 "
