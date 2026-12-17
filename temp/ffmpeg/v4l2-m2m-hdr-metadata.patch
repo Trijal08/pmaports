@@ -1,0 +1,142 @@
+avcodec/v4l2_m2m: read the HDR metadata of HEVC
+
+Frames came without the limits of brightness that the video was mastered for,
+and players took it to need 10000 nits. Get them from the SEI messages, and
+attach what is known about the stream to every frame.
+
+--- a/configure
++++ b/configure
+@@ -3649,7 +3649,7 @@
+ hevc_vaapi_encoder_select="atsc_a53 cbs_h265 vaapi_encode"
+ hevc_vulkan_encoder_select="atsc_a53 cbs_h265 vulkan_encode"
+ hevc_v4l2m2m_decoder_deps="v4l2_m2m hevc_v4l2_m2m"
+-hevc_v4l2m2m_decoder_select="hevc_mp4toannexb_bsf"
++hevc_v4l2m2m_decoder_select="hevc_mp4toannexb_bsf hevcparse hevc_sei"
+ hevc_v4l2m2m_encoder_deps="v4l2_m2m hevc_v4l2_m2m"
+ mjpeg_cuvid_decoder_deps="cuvid"
+ mjpeg_qsv_decoder_select="qsvdec"
+--- a/libavcodec/v4l2_m2m_dec.c
++++ b/libavcodec/v4l2_m2m_dec.c
+@@ -21,6 +21,8 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config_components.h"
++
+ #include <linux/videodev2.h>
+ #include <sys/ioctl.h>
+ #include "libavutil/hwcontext.h"
+@@ -30,12 +32,51 @@
+ #include "libavcodec/avcodec.h"
+ #include "codec_internal.h"
+ #include "libavcodec/decode.h"
++#include "libavcodec/h2645_parse.h"
++#include "libavcodec/hevc/hevc.h"
++#include "libavcodec/hevc/ps.h"
++#include "libavcodec/hevc/sei.h"
+ #include "libavcodec/hwconfig.h"
+ 
+ #include "v4l2_context.h"
+ #include "v4l2_m2m.h"
+ #include "v4l2_fmt.h"
+ 
++/*
++ * Drivers do not tell the limits that HDR video was mastered for. They are in
++ * the stream, and do not change within it. Without them, users have to assume
++ * the most there is, which makes for a dull picture.
++ */
++static void v4l2_parse_sei(AVCodecContext *avctx, const AVPacket *avpkt)
++{
++#if CONFIG_HEVC_V4L2M2M_DECODER
++    V4L2m2mContext *s = ((V4L2m2mPriv*)avctx->priv_data)->context;
++    HEVCParamSets ps = { 0 };
++    H2645Packet pkt = { 0 };
++    HEVCSEI sei = { 0 };
++    int i;
++
++    if (avctx->codec_id != AV_CODEC_ID_HEVC || s->sei_parsed ||
++        !(avpkt->flags & AV_PKT_FLAG_KEY))
++        return;
++
++    s->sei_parsed = 1;
++    if (ff_h2645_packet_split(&pkt, avpkt->data, avpkt->size, avctx, 0,
++                              AV_CODEC_ID_HEVC, 0) >= 0) {
++        for (i = 0; i < pkt.nb_nals; i++)
++            if (pkt.nals[i].type == HEVC_NAL_SEI_PREFIX)
++                ff_hevc_decode_nal_sei(&pkt.nals[i].gb, avctx, &sei, &ps,
++                                       pkt.nals[i].type);
++
++        if (ff_h2645_sei_to_context(avctx, &sei.common) < 0)
++            av_log(avctx, AV_LOG_WARNING, "can't use the metadata of the stream\n");
++    }
++
++    ff_hevc_reset_sei(&sei);
++    ff_h2645_packet_uninit(&pkt);
++#endif
++}
++
+ /* Ask the user whether to pass frames on as they are, or to map them. */
+ static int v4l2_choose_format(AVCodecContext *avctx, enum AVPixelFormat sw_format)
+ {
+@@ -188,6 +229,19 @@
+     return 0;
+ }
+ 
++static int v4l2_dequeue_frame(AVCodecContext *avctx, AVFrame *frame, int timeout)
++{
++    V4L2m2mContext *s = ((V4L2m2mPriv*)avctx->priv_data)->context;
++    int ret;
++
++    ret = ff_v4l2_context_dequeue_frame(&s->capture, frame, timeout);
++    if (ret < 0)
++        return ret;
++
++    /* what is known about the stream as a whole */
++    return ff_decode_frame_props(avctx, frame);
++}
++
+ static int v4l2_receive_frame(AVCodecContext *avctx, AVFrame *frame)
+ {
+     V4L2m2mContext *s = ((V4L2m2mPriv*)avctx->priv_data)->context;
+@@ -199,9 +253,11 @@
+         ret = ff_decode_get_packet(avctx, &s->buf_pkt);
+         if (ret < 0) {
+             if (ret == AVERROR(EAGAIN))
+-                return ff_v4l2_context_dequeue_frame(capture, frame, 0);
++                return v4l2_dequeue_frame(avctx, frame, 0);
+             else if (ret != AVERROR_EOF)
+                 return ret;
++        } else {
++            v4l2_parse_sei(avctx, &s->buf_pkt);
+         }
+     }
+ 
+@@ -227,7 +283,7 @@
+     }
+ 
+ dequeue:
+-    return ff_v4l2_context_dequeue_frame(capture, frame, -1);
++    return v4l2_dequeue_frame(avctx, frame, -1);
+ fail:
+     av_packet_unref(&s->buf_pkt);
+     return ret;
+@@ -314,6 +370,7 @@
+         .hw_configs     = v4l2_m2m_hw_configs, \
+         .p.capabilities = AV_CODEC_CAP_HARDWARE | AV_CODEC_CAP_DELAY | AV_CODEC_CAP_AVOID_PROBING, \
+         .caps_internal  = FF_CODEC_CAP_NOT_INIT_THREADSAFE | \
++                          FF_CODEC_CAP_SETS_FRAME_PROPS | \
+                           FF_CODEC_CAP_INIT_CLEANUP, \
+         .p.wrapper_name = "v4l2m2m", \
+     }
+--- a/libavcodec/v4l2_m2m.h
++++ b/libavcodec/v4l2_m2m.h
+@@ -68,6 +68,9 @@
+     AVBufferRef *device_ref;
+     AVBufferRef *frames_ref;
+ 
++    /* the SEI of the first keyframe has been looked at */
++    int sei_parsed;
++
+     /* reference back to V4L2m2mPriv */
+     void *priv;
+ } V4L2m2mContext;

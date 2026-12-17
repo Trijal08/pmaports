@@ -1,0 +1,19 @@
+avcodec/v4l2_m2m: ask for cached capture buffers
+
+Without it the CPU reads them uncached on many systems. To copy a frame of
+4K video then takes longer than it is shown for.
+
+--- a/libavcodec/v4l2_context.c
++++ b/libavcodec/v4l2_context.c
+@@ -729,6 +729,11 @@
+     req.count = ctx->num_buffers;
+     req.memory = V4L2_MEMORY_MMAP;
+     req.type = ctx->type;
++#ifdef V4L2_MEMORY_FLAG_NON_COHERENT
++    /* these are read by the CPU, the driver ignores it if it cannot */
++    if (!V4L2_TYPE_IS_OUTPUT(ctx->type))
++        req.flags = V4L2_MEMORY_FLAG_NON_COHERENT;
++#endif
+     ret = ioctl(s->fd, VIDIOC_REQBUFS, &req);
+     if (ret < 0) {
+         av_log(logger(ctx), AV_LOG_ERROR, "%s VIDIOC_REQBUFS failed: %s\n", ctx->name, strerror(errno));

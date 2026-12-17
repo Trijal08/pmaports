@@ -1,0 +1,317 @@
+avcodec/v4l2_m2m: pass frames on as DRM PRIME
+
+The buffers of a decoder can be exported, and shown without the CPU or the GPU
+having to copy them. Offer that to the user next to the mapped frames, as the
+Rockchip decoders do. Nothing changes for users that do not choose it.
+
+--- a/libavcodec/v4l2_buffers.c
++++ b/libavcodec/v4l2_buffers.c
+@@ -27,6 +27,10 @@
+ #include <unistd.h>
+ #include <fcntl.h>
+ #include <poll.h>
++#include "config.h"
++#if CONFIG_LIBDRM
++#include <drm_fourcc.h>
++#endif
+ #include "libavcodec/avcodec.h"
+ #include "libavutil/attributes.h"
+ #include "libavutil/pixdesc.h"
+@@ -361,6 +365,89 @@
+     return 0;
+ }
+ 
++uint32_t ff_v4l2_drm_format(enum AVPixelFormat pix_fmt)
++{
++#if CONFIG_LIBDRM
++    switch (pix_fmt) {
++    case AV_PIX_FMT_NV12:   return DRM_FORMAT_NV12;
++    case AV_PIX_FMT_NV21:   return DRM_FORMAT_NV21;
++    case AV_PIX_FMT_P010LE: return DRM_FORMAT_P010;
++    default:
++        break;
++    }
++#endif
++    return 0;
++}
++
++static int v4l2_buffer_export(V4L2Buffer *avbuf)
++{
++    V4L2Context *ctx = avbuf->context;
++    AVDRMFrameDescriptor *desc = &avbuf->drm_desc;
++    AVDRMLayerDescriptor *layer = &desc->layers[0];
++    int i;
++
++    layer->format = ff_v4l2_drm_format(ctx->av_pix_fmt);
++    if (!layer->format || avbuf->num_planes > 2)
++        return AVERROR(ENOSYS);
++
++    for (i = 0; i < avbuf->num_planes; i++) {
++        struct v4l2_exportbuffer exp = {
++            .type  = ctx->type,
++            .index = avbuf->buf.index,
++            .plane = i,
++            .flags = O_RDONLY | O_CLOEXEC,
++        };
++
++        if (ioctl(buf_to_m2mctx(avbuf)->fd, VIDIOC_EXPBUF, &exp) < 0)
++            return AVERROR(errno);
++
++        desc->objects[i].fd   = exp.fd;
++        desc->objects[i].size = avbuf->plane_info[i].length;
++        /* DRM_FORMAT_MOD_LINEAR */
++        desc->objects[i].format_modifier = 0;
++        desc->nb_objects++;
++    }
++
++    desc->nb_layers  = 1;
++    layer->nb_planes = 2;
++    layer->planes[0].pitch = avbuf->plane_info[0].bytesperline;
++    if (avbuf->num_planes > 1) {
++        layer->planes[1].object_index = 1;
++        layer->planes[1].pitch = avbuf->plane_info[1].bytesperline;
++    } else {
++        layer->planes[1].offset = (ptrdiff_t)avbuf->plane_info[0].bytesperline *
++            (V4L2_TYPE_IS_MULTIPLANAR(ctx->type) ? ctx->format.fmt.pix_mp.height :
++                                                   ctx->format.fmt.pix.height);
++        layer->planes[1].pitch = avbuf->plane_info[0].bytesperline;
++    }
++
++    return 0;
++}
++
++static int v4l2_buffer_buf_to_drmframe(AVFrame *frame, V4L2Buffer *avbuf)
++{
++    int ret;
++
++    frame->hw_frames_ctx = av_buffer_ref(buf_to_m2mctx(avbuf)->frames_ref);
++    if (!frame->hw_frames_ctx)
++        return AVERROR(ENOMEM);
++
++    /* the buffer goes back to the driver when this is released */
++    frame->buf[0] = av_buffer_create((uint8_t *)&avbuf->drm_desc, sizeof(avbuf->drm_desc),
++                                     v4l2_free_buffer, avbuf, AV_BUFFER_FLAG_READONLY);
++    if (!frame->buf[0])
++        return AVERROR(ENOMEM);
++
++    ret = v4l2_buf_increase_ref(avbuf);
++    if (ret)
++        return ret;
++
++    frame->data[0] = (uint8_t *)&avbuf->drm_desc;
++    frame->format  = AV_PIX_FMT_DRM_PRIME;
++
++    return 0;
++}
++
+ static int v4l2_buffer_swframe_to_buf(const AVFrame *frame, V4L2Buffer *out)
+ {
+     int i, ret;
+@@ -446,7 +533,10 @@
+     av_frame_unref(frame);
+ 
+     /* 1. get references to the actual data */
+-    ret = v4l2_buffer_buf_to_swframe(frame, avbuf);
++    if (buf_to_m2mctx(avbuf)->frames_ref)
++        ret = v4l2_buffer_buf_to_drmframe(frame, avbuf);
++    else
++        ret = v4l2_buffer_buf_to_swframe(frame, avbuf);
+     if (ret)
+         return ret;
+ 
+@@ -571,6 +661,12 @@
+     if (V4L2_TYPE_IS_OUTPUT(ctx->type))
+         return 0;
+ 
++    if (buf_to_m2mctx(avbuf)->frames_ref) {
++        ret = v4l2_buffer_export(avbuf);
++        if (ret < 0)
++            return ret;
++    }
++
+     if (V4L2_TYPE_IS_MULTIPLANAR(ctx->type)) {
+         avbuf->buf.m.planes = avbuf->planes;
+         avbuf->buf.length   = avbuf->num_planes;
+--- a/libavcodec/v4l2_buffers.h
++++ b/libavcodec/v4l2_buffers.h
+@@ -29,6 +29,7 @@
+ #include <linux/videodev2.h>
+ 
+ #include "libavutil/frame.h"
++#include "libavutil/hwcontext_drm.h"
+ #include "packet.h"
+ 
+ enum V4L2Buffer_status {
+@@ -59,6 +60,9 @@
+ 
+     int num_planes;
+ 
++    /* for frames that are passed on without copying, see ff_v4l2_drm_format() */
++    AVDRMFrameDescriptor drm_desc;
++
+     /* the v4l2_buffer buf.m.planes pointer uses the planes[] mem */
+     struct v4l2_buffer buf;
+     struct v4l2_plane planes[VIDEO_MAX_PLANES];
+@@ -131,4 +135,11 @@
+ int ff_v4l2_buffer_enqueue(V4L2Buffer* avbuf);
+ 
+ 
++/**
++ * Finds the DRM format that buffers of a pixel format can be exported as
++ *
++ * @returns the DRM fourcc, 0 if there is none
++ */
++uint32_t ff_v4l2_drm_format(enum AVPixelFormat pix_fmt);
++
+ #endif // AVCODEC_V4L2_BUFFERS_H
+--- a/libavcodec/v4l2_context.c
++++ b/libavcodec/v4l2_context.c
+@@ -459,6 +459,9 @@
+                 if (munmap(p->mm_addr, p->length) < 0)
+                     av_log(logger(ctx), AV_LOG_ERROR, "%s unmap plane (%s))\n", ctx->name, av_err2str(AVERROR(errno)));
+         }
++
++        for (j = 0; j < buffer->drm_desc.nb_objects; j++)
++            close(buffer->drm_desc.objects[j].fd);
+     }
+ 
+     return ioctl(ctx_to_m2mctx(ctx)->fd, VIDIOC_REQBUFS, &req);
+@@ -731,7 +734,7 @@
+     req.type = ctx->type;
+ #ifdef V4L2_MEMORY_FLAG_NON_COHERENT
+     /* these are read by the CPU, the driver ignores it if it cannot */
+-    if (!V4L2_TYPE_IS_OUTPUT(ctx->type))
++    if (!V4L2_TYPE_IS_OUTPUT(ctx->type) && !s->frames_ref)
+         req.flags = V4L2_MEMORY_FLAG_NON_COHERENT;
+ #endif
+     ret = ioctl(s->fd, VIDIOC_REQBUFS, &req);
+--- a/libavcodec/v4l2_m2m.c
++++ b/libavcodec/v4l2_m2m.c
+@@ -257,6 +257,8 @@
+ 
+     if (s->fd >= 0)
+         close(s->fd);
++    av_buffer_unref(&s->frames_ref);
++    av_buffer_unref(&s->device_ref);
+     av_frame_free(&s->frame);
+     av_packet_unref(&s->buf_pkt);
+ }
+--- a/libavcodec/v4l2_m2m_dec.c
++++ b/libavcodec/v4l2_m2m_dec.c
+@@ -23,17 +23,68 @@
+ 
+ #include <linux/videodev2.h>
+ #include <sys/ioctl.h>
++#include "libavutil/hwcontext.h"
+ #include "libavutil/pixfmt.h"
+ #include "libavutil/pixdesc.h"
+ #include "libavutil/opt.h"
+ #include "libavcodec/avcodec.h"
+ #include "codec_internal.h"
+ #include "libavcodec/decode.h"
++#include "libavcodec/hwconfig.h"
+ 
+ #include "v4l2_context.h"
+ #include "v4l2_m2m.h"
+ #include "v4l2_fmt.h"
+ 
++/* Ask the user whether to pass frames on as they are, or to map them. */
++static int v4l2_choose_format(AVCodecContext *avctx, enum AVPixelFormat sw_format)
++{
++    V4L2m2mContext *s = ((V4L2m2mPriv*)avctx->priv_data)->context;
++    const enum AVPixelFormat formats[] = {
++        AV_PIX_FMT_DRM_PRIME, sw_format, AV_PIX_FMT_NONE
++    };
++    AVHWFramesContext *frames;
++    int ret;
++
++    av_buffer_unref(&s->frames_ref);
++    avctx->pix_fmt = sw_format;
++    if (!ff_v4l2_drm_format(sw_format))
++        return 0;
++
++    avctx->sw_pix_fmt = sw_format;
++    ret = ff_get_format(avctx, formats);
++    if (ret < 0)
++        return ret;
++
++    avctx->pix_fmt = ret;
++    if (avctx->pix_fmt != AV_PIX_FMT_DRM_PRIME)
++        return 0;
++
++    if (!s->device_ref) {
++        s->device_ref = av_hwdevice_ctx_alloc(AV_HWDEVICE_TYPE_DRM);
++        if (!s->device_ref)
++            return AVERROR(ENOMEM);
++        ret = av_hwdevice_ctx_init(s->device_ref);
++        if (ret < 0)
++            return ret;
++    }
++
++    s->frames_ref = av_hwframe_ctx_alloc(s->device_ref);
++    if (!s->frames_ref)
++        return AVERROR(ENOMEM);
++
++    frames = (AVHWFramesContext *)s->frames_ref->data;
++    frames->format    = AV_PIX_FMT_DRM_PRIME;
++    frames->sw_format = sw_format;
++    frames->width     = s->capture.format.fmt.pix_mp.width;
++    frames->height    = s->capture.format.fmt.pix_mp.height;
++    ret = av_hwframe_ctx_init(s->frames_ref);
++    if (ret < 0)
++        av_buffer_unref(&s->frames_ref);
++
++    return ret;
++}
++
+ static int v4l2_try_start(AVCodecContext *avctx)
+ {
+     V4L2m2mContext *s = ((V4L2m2mPriv*)avctx->priv_data)->context;
+@@ -63,8 +114,12 @@
+     }
+ 
+     /* 2.1 update the AVCodecContext */
+-    avctx->pix_fmt = ff_v4l2_format_v4l2_to_avfmt(capture->format.fmt.pix_mp.pixelformat, AV_CODEC_ID_RAWVIDEO);
+-    capture->av_pix_fmt = avctx->pix_fmt;
++    capture->av_pix_fmt = ff_v4l2_format_v4l2_to_avfmt(capture->format.fmt.pix_mp.pixelformat, AV_CODEC_ID_RAWVIDEO);
++    ret = v4l2_choose_format(avctx, capture->av_pix_fmt);
++    if (ret < 0) {
++        av_log(avctx, AV_LOG_ERROR, "can't choose a pixel format\n");
++        return ret;
++    }
+ 
+     /* 3. set the crop parameters */
+     selection.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
+@@ -230,6 +285,11 @@
+     { NULL},
+ };
+ 
++static const AVCodecHWConfigInternal *const v4l2_m2m_hw_configs[] = {
++    HW_CONFIG_INTERNAL(DRM_PRIME),
++    NULL
++};
++
+ #define M2MDEC_CLASS(NAME) \
+     static const AVClass v4l2_m2m_ ## NAME ## _dec_class = { \
+         .class_name = #NAME "_v4l2m2m_decoder", \
+@@ -251,6 +311,7 @@
+         FF_CODEC_RECEIVE_FRAME_CB(v4l2_receive_frame), \
+         .close          = v4l2_decode_close, \
+         .bsfs           = bsf_name, \
++        .hw_configs     = v4l2_m2m_hw_configs, \
+         .p.capabilities = AV_CODEC_CAP_HARDWARE | AV_CODEC_CAP_DELAY | AV_CODEC_CAP_AVOID_PROBING, \
+         .caps_internal  = FF_CODEC_CAP_NOT_INIT_THREADSAFE | \
+                           FF_CODEC_CAP_INIT_CLEANUP, \
+--- a/libavcodec/v4l2_m2m.h
++++ b/libavcodec/v4l2_m2m.h
+@@ -64,6 +64,10 @@
+     /* Reference to self; only valid while codec is active. */
+     struct V4L2m2mContext *self_ref;
+ 
++    /* set if frames are passed on as DRM PRIME instead of being mapped */
++    AVBufferRef *device_ref;
++    AVBufferRef *frames_ref;
++
+     /* reference back to V4L2m2mPriv */
+     void *priv;
+ } V4L2m2mContext;
