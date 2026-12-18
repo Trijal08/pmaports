@@ -20,11 +20,12 @@ Tell the encoder the colorimetry of its frames on the OUTPUT format, the
 HEVC profile, and the HDR10 static metadata of the input through the
 standard V4L2 controls, so that an HDR10 source stays HDR10.
 
-And add vp9_v4l2m2m and av1_v4l2m2m.
+List the raw formats V4L2 encoders take, so that other frames are converted
+to the nearest. And add vp9_v4l2m2m and av1_v4l2m2m.
 ---
 diff --color -ruN a/configure b/configure
---- a/configure	2026-12-18 16:21:47.856069511 -0500
-+++ b/configure	2026-12-18 16:21:47.856120055 -0500
+--- a/configure	2026-12-18 16:27:17.395648457 -0500
++++ b/configure	2026-12-18 16:27:17.396047136 -0500
 @@ -3696,6 +3696,8 @@
  vp8_vaapi_encoder_select="vaapi_encode"
  vp8_v4l2m2m_decoder_deps="v4l2_m2m vp8_v4l2_m2m"
@@ -43,8 +44,8 @@ diff --color -ruN a/configure b/configure
  
  if enabled v4l2_request; then
 diff --color -ruN a/libavcodec/allcodecs.c b/libavcodec/allcodecs.c
---- a/libavcodec/allcodecs.c	2026-12-18 16:21:47.857757493 -0500
-+++ b/libavcodec/allcodecs.c	2026-12-18 16:21:47.858034914 -0500
+--- a/libavcodec/allcodecs.c	2026-12-18 16:27:17.397537193 -0500
++++ b/libavcodec/allcodecs.c	2026-12-18 16:27:17.397972022 -0500
 @@ -921,6 +921,8 @@
  extern const FFCodec ff_vp8_mediacodec_encoder;
  extern const FFCodec ff_vp8_qsv_decoder;
@@ -55,8 +56,8 @@ diff --color -ruN a/libavcodec/allcodecs.c b/libavcodec/allcodecs.c
  extern const FFCodec ff_vp9_amf_decoder;
  extern const FFCodec ff_vp9_cuvid_decoder;
 diff --color -ruN a/libavcodec/v4l2_buffers.c b/libavcodec/v4l2_buffers.c
---- a/libavcodec/v4l2_buffers.c	2026-12-18 16:21:47.858953345 -0500
-+++ b/libavcodec/v4l2_buffers.c	2026-12-18 16:21:47.859211095 -0500
+--- a/libavcodec/v4l2_buffers.c	2026-12-18 16:27:17.399185830 -0500
++++ b/libavcodec/v4l2_buffers.c	2026-12-18 16:27:17.399564119 -0500
 @@ -33,6 +33,7 @@
  #endif
  #include "libavcodec/avcodec.h"
@@ -114,8 +115,8 @@ diff --color -ruN a/libavcodec/v4l2_buffers.c b/libavcodec/v4l2_buffers.c
      }
  
 diff --color -ruN a/libavcodec/v4l2_context.c b/libavcodec/v4l2_context.c
---- a/libavcodec/v4l2_context.c	2026-12-18 16:21:47.860290677 -0500
-+++ b/libavcodec/v4l2_context.c	2026-12-18 16:21:47.860582877 -0500
+--- a/libavcodec/v4l2_context.c	2026-12-18 16:27:17.400757497 -0500
++++ b/libavcodec/v4l2_context.c	2026-12-18 16:27:17.401105686 -0500
 @@ -467,28 +467,89 @@
      return ioctl(ctx_to_m2mctx(ctx)->fd, VIDIOC_REQBUFS, &req);
  }
@@ -223,8 +224,8 @@ diff --color -ruN a/libavcodec/v4l2_context.c b/libavcodec/v4l2_context.c
  
  static int v4l2_get_raw_format(V4L2Context* ctx, enum AVPixelFormat *p)
 diff --color -ruN a/libavcodec/v4l2_fmt.c b/libavcodec/v4l2_fmt.c
---- a/libavcodec/v4l2_fmt.c	2026-12-18 16:21:47.861489828 -0500
-+++ b/libavcodec/v4l2_fmt.c	2026-12-18 16:21:47.861748119 -0500
+--- a/libavcodec/v4l2_fmt.c	2026-12-18 16:27:17.402438224 -0500
++++ b/libavcodec/v4l2_fmt.c	2026-12-18 16:27:17.402862153 -0500
 @@ -42,6 +42,17 @@
      { AV_FMT(RGB24),       AV_CODEC(RAWVIDEO),    V4L2_FMT(RGB24) },
      { AV_FMT(BGR0),        AV_CODEC(RAWVIDEO),    V4L2_FMT(BGR32) },
@@ -271,8 +272,8 @@ diff --color -ruN a/libavcodec/v4l2_fmt.c b/libavcodec/v4l2_fmt.c
  
  enum AVPixelFormat ff_v4l2_format_v4l2_to_avfmt(uint32_t v4l2_fmt, enum AVCodecID avcodec)
 diff --color -ruN a/libavcodec/v4l2_fmt.h b/libavcodec/v4l2_fmt.h
---- a/libavcodec/v4l2_fmt.h	2026-12-18 16:21:47.862639050 -0500
-+++ b/libavcodec/v4l2_fmt.h	2026-12-18 16:21:47.862984850 -0500
+--- a/libavcodec/v4l2_fmt.h	2026-12-18 16:27:17.403870261 -0500
++++ b/libavcodec/v4l2_fmt.h	2026-12-18 16:27:17.404134961 -0500
 @@ -31,5 +31,7 @@
  enum AVPixelFormat ff_v4l2_format_v4l2_to_avfmt(uint32_t v4l2_fmt, enum AVCodecID avcodec);
  uint32_t ff_v4l2_format_avcodec_to_v4l2(enum AVCodecID avcodec);
@@ -282,8 +283,8 @@ diff --color -ruN a/libavcodec/v4l2_fmt.h b/libavcodec/v4l2_fmt.h
  
  #endif /* AVCODEC_V4L2_FMT_H*/
 diff --color -ruN a/libavcodec/v4l2_m2m_enc.c b/libavcodec/v4l2_m2m_enc.c
---- a/libavcodec/v4l2_m2m_enc.c	2026-12-18 16:21:47.863917801 -0500
-+++ b/libavcodec/v4l2_m2m_enc.c	2026-12-18 16:21:47.864182642 -0500
+--- a/libavcodec/v4l2_m2m_enc.c	2026-12-18 16:27:17.405120208 -0500
++++ b/libavcodec/v4l2_m2m_enc.c	2026-12-18 16:27:17.405388238 -0500
 @@ -26,6 +26,11 @@
  #include <search.h>
  #include "encode.h"
@@ -516,17 +517,36 @@ diff --color -ruN a/libavcodec/v4l2_m2m_enc.c b/libavcodec/v4l2_m2m_enc.c
  }
  
  static av_cold int v4l2_encode_close(AVCodecContext *avctx)
-@@ -434,8 +620,7 @@
+@@ -411,6 +597,17 @@
+     { NULL },
+ };
+ 
++/*
++ * The raw formats V4L2 encoders take, so that frames of others are converted
++ * to the nearest, as 10-bit planar to P010; a device still takes what it has.
++ */
++static const enum AVPixelFormat v4l2_m2m_enc_pix_fmts[] = {
++    AV_PIX_FMT_NV12, AV_PIX_FMT_YUV420P, AV_PIX_FMT_NV21, AV_PIX_FMT_P010LE,
++    AV_PIX_FMT_NV16, AV_PIX_FMT_BGR0, AV_PIX_FMT_BGRA, AV_PIX_FMT_RGB0,
++    AV_PIX_FMT_RGBA, AV_PIX_FMT_0RGB, AV_PIX_FMT_ARGB, AV_PIX_FMT_RGB24,
++    AV_PIX_FMT_RGB565LE, AV_PIX_FMT_NONE
++};
++
+ #define M2MENC_CLASS(NAME, OPTIONS_NAME) \
+     static const AVClass v4l2_m2m_ ## NAME ## _enc_class = { \
+         .class_name = #NAME "_v4l2m2m_encoder", \
+@@ -434,8 +631,8 @@
          .defaults       = v4l2_m2m_defaults, \
          .p.capabilities = AV_CODEC_CAP_HARDWARE | AV_CODEC_CAP_DELAY, \
          .color_ranges   = AVCOL_RANGE_MPEG, \
 -        .caps_internal  = FF_CODEC_CAP_NOT_INIT_THREADSAFE | \
 -                          FF_CODEC_CAP_INIT_CLEANUP, \
++        CODEC_PIXFMTS_ARRAY(v4l2_m2m_enc_pix_fmts), \
 +        .caps_internal  = FF_CODEC_CAP_INIT_CLEANUP, \
          .p.wrapper_name = "v4l2m2m", \
      }
  
-@@ -444,3 +629,5 @@
+@@ -444,3 +641,5 @@
  M2MENC(h264, "H.264", options,       AV_CODEC_ID_H264);
  M2MENC(hevc, "HEVC",  options,       AV_CODEC_ID_HEVC);
  M2MENC(vp8,  "VP8",   options,       AV_CODEC_ID_VP8);
