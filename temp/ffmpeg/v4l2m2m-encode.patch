@@ -1,0 +1,104 @@
+From: Trijal Saha <trijalsaha2012@gmail.com>
+Subject: [PATCH] avcodec/v4l2_m2m: add an AV1 encoder, copy frames into taller buffers
+
+A V4L2 encoder may want more lines than the frame has, for alignment. The
+frame was then read past its end. Copy only its own lines, at the stride of
+the buffer.
+
+And add av1_v4l2m2m, for V4L2_PIX_FMT_AV1 encoders.
+---
+diff --color -ruN a/configure b/configure
+--- a/configure	2026-12-17 23:26:55.037215883 -0500
++++ b/configure	2026-12-17 23:26:55.039502680 -0500
+@@ -3696,6 +3696,7 @@
+ vp8_vaapi_encoder_select="vaapi_encode"
+ vp8_v4l2m2m_decoder_deps="v4l2_m2m vp8_v4l2_m2m"
+ vp8_v4l2m2m_encoder_deps="v4l2_m2m vp8_v4l2_m2m"
++av1_v4l2m2m_encoder_deps="v4l2_m2m av1_v4l2_m2m"
+ vp9_amf_decoder_deps="amf"
+ vp9_cuvid_decoder_deps="cuvid"
+ vp9_mediacodec_decoder_deps="mediacodec"
+@@ -7565,6 +7566,7 @@
+     check_cc h264_v4l2_m2m linux/videodev2.h "int i = V4L2_PIX_FMT_H264;"
+     check_cc vp8_v4l2_m2m linux/videodev2.h "int i = V4L2_PIX_FMT_VP8;"
+     check_cc vp9_v4l2_m2m linux/videodev2.h "int i = V4L2_PIX_FMT_VP9;"
++    check_cc av1_v4l2_m2m linux/videodev2.h "int i = V4L2_PIX_FMT_AV1;"
+ fi
+ 
+ if enabled v4l2_request; then
+diff --color -ruN a/libavcodec/allcodecs.c b/libavcodec/allcodecs.c
+--- a/libavcodec/allcodecs.c	2026-12-17 23:26:55.036835400 -0500
++++ b/libavcodec/allcodecs.c	2026-12-17 23:26:55.038998016 -0500
+@@ -921,6 +921,7 @@
+ extern const FFCodec ff_vp8_mediacodec_encoder;
+ extern const FFCodec ff_vp8_qsv_decoder;
+ extern const FFCodec ff_vp8_v4l2m2m_encoder;
++extern const FFCodec ff_av1_v4l2m2m_encoder;
+ extern const FFCodec ff_vp8_vaapi_encoder;
+ extern const FFCodec ff_vp9_amf_decoder;
+ extern const FFCodec ff_vp9_cuvid_decoder;
+diff --color -ruN a/libavcodec/v4l2_buffers.c b/libavcodec/v4l2_buffers.c
+--- a/libavcodec/v4l2_buffers.c	2026-12-17 23:26:55.035702012 -0500
++++ b/libavcodec/v4l2_buffers.c	2026-12-17 23:26:55.037738357 -0500
+@@ -490,17 +490,34 @@
+         for (i = 0; i < desc->nb_components; i++)
+             planes_nb = FFMAX(planes_nb, desc->comp[i].plane + 1);
+ 
++        int bytesperline = V4L2_TYPE_IS_MULTIPLANAR(fmt.type) ?
++                           fmt.fmt.pix_mp.plane_fmt[0].bytesperline : fmt.fmt.pix.bytesperline;
++
+         for (i = 0; i < planes_nb; i++) {
+-            int size, h = height;
++            /* The buffer may have more lines than the frame, after alignment */
++            int h = height, fh = frame->height, row;
++            int stride = bytesperline ? bytesperline : frame->linesize[i];
++            int len = FFMIN(frame->linesize[i], stride);
++
+             if (i == 1 || i == 2) {
+                 h = AV_CEIL_RSHIFT(h, desc->log2_chroma_h);
++                fh = AV_CEIL_RSHIFT(fh, desc->log2_chroma_h);
++            }
++            if (stride == frame->linesize[i]) {
++                ret = v4l2_bufref_to_buf(out, 0, frame->data[i], stride * FFMIN(h, fh), offset);
++                if (ret)
++                    return ret;
++            } else {
++                for (row = 0; row < FFMIN(h, fh); row++) {
++                    ret = v4l2_bufref_to_buf(out, 0, frame->data[i] + row * frame->linesize[i],
++                                             len, offset + row * stride);
++                    if (ret)
++                        return ret;
++                }
+             }
+-            size = frame->linesize[i] * h;
+-            ret = v4l2_bufref_to_buf(out, 0, frame->data[i], size, offset);
+-            if (ret)
+-                return ret;
+-            offset += size;
++            offset += stride * h;
+         }
++        out->planes[0].bytesused = offset;
+         return 0;
+     }
+ 
+diff --color -ruN a/libavcodec/v4l2_fmt.c b/libavcodec/v4l2_fmt.c
+--- a/libavcodec/v4l2_fmt.c	2026-12-17 23:26:55.036071205 -0500
++++ b/libavcodec/v4l2_fmt.c	2026-12-17 23:26:55.038146630 -0500
+@@ -104,6 +104,9 @@
+ #ifdef V4L2_PIX_FMT_VP9
+     { AV_FMT(NONE),        AV_CODEC(VP9),         V4L2_FMT(VP9) },
+ #endif
++#ifdef V4L2_PIX_FMT_AV1
++    { AV_FMT(NONE),        AV_CODEC(AV1),         V4L2_FMT(AV1) },
++#endif
+ #ifdef V4L2_PIX_FMT_HEVC
+     { AV_FMT(NONE),        AV_CODEC(HEVC),        V4L2_FMT(HEVC) },
+ #endif
+diff --color -ruN a/libavcodec/v4l2_m2m_enc.c b/libavcodec/v4l2_m2m_enc.c
+--- a/libavcodec/v4l2_m2m_enc.c	2026-12-17 23:26:55.036438757 -0500
++++ b/libavcodec/v4l2_m2m_enc.c	2026-12-17 23:26:55.038606664 -0500
+@@ -444,3 +444,4 @@
+ M2MENC(h264, "H.264", options,       AV_CODEC_ID_H264);
+ M2MENC(hevc, "HEVC",  options,       AV_CODEC_ID_HEVC);
+ M2MENC(vp8,  "VP8",   options,       AV_CODEC_ID_VP8);
++M2MENC(av1,  "AV1",   options,       AV_CODEC_ID_AV1);
