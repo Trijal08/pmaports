@@ -1,5 +1,5 @@
 From: Trijal Saha <trijalsaha2012@gmail.com>
-Subject: [PATCH] avcodec/v4l2_m2m: VP9 and AV1 encoders, exact raw formats, padded buffers
+Subject: [PATCH] avcodec/v4l2_m2m: VP9 and AV1 encoders, stream headers, exact formats
 
 A V4L2 encoder may want more lines than the frame has, for alignment. The
 frame was then read past its end. Copy only its own lines, each plane at
@@ -9,11 +9,18 @@ A layout may have more than one fourcc, as BGR0 has BGR32 and XBGR32; try
 each, and take a format only when the driver keeps it, rather than when
 TRY_FMT answers with another one.
 
+Ask for the headers in front of the first frame: in a buffer of their own
+they went out as a packet of their own, with the first frame's timestamp.
+And give containers that want them up front, as Matroska does, the stream
+headers from a frame encoded by a second instance at init; init touches
+only its own context, so it no longer takes the codec lock it would wait
+on.
+
 And add vp9_v4l2m2m and av1_v4l2m2m.
 ---
 diff --color -ruN a/configure b/configure
---- a/configure	2026-12-18 00:15:21.092117291 -0500
-+++ b/configure	2026-12-18 00:15:21.092553474 -0500
+--- a/configure	2026-12-18 15:57:04.558085541 -0500
++++ b/configure	2026-12-18 15:57:04.558452583 -0500
 @@ -3696,6 +3696,8 @@
  vp8_vaapi_encoder_select="vaapi_encode"
  vp8_v4l2m2m_decoder_deps="v4l2_m2m vp8_v4l2_m2m"
@@ -32,8 +39,8 @@ diff --color -ruN a/configure b/configure
  
  if enabled v4l2_request; then
 diff --color -ruN a/libavcodec/allcodecs.c b/libavcodec/allcodecs.c
---- a/libavcodec/allcodecs.c	2026-12-18 00:15:21.090592198 -0500
-+++ b/libavcodec/allcodecs.c	2026-12-18 00:15:21.090998982 -0500
+--- a/libavcodec/allcodecs.c	2026-12-18 15:57:04.559455657 -0500
++++ b/libavcodec/allcodecs.c	2026-12-18 15:57:04.559724598 -0500
 @@ -921,6 +921,8 @@
  extern const FFCodec ff_vp8_mediacodec_encoder;
  extern const FFCodec ff_vp8_qsv_decoder;
@@ -44,8 +51,8 @@ diff --color -ruN a/libavcodec/allcodecs.c b/libavcodec/allcodecs.c
  extern const FFCodec ff_vp9_amf_decoder;
  extern const FFCodec ff_vp9_cuvid_decoder;
 diff --color -ruN a/libavcodec/v4l2_buffers.c b/libavcodec/v4l2_buffers.c
---- a/libavcodec/v4l2_buffers.c	2026-12-18 00:15:21.087337231 -0500
-+++ b/libavcodec/v4l2_buffers.c	2026-12-18 00:15:21.087777705 -0500
+--- a/libavcodec/v4l2_buffers.c	2026-12-18 15:57:04.560854813 -0500
++++ b/libavcodec/v4l2_buffers.c	2026-12-18 15:57:04.561253854 -0500
 @@ -33,6 +33,7 @@
  #endif
  #include "libavcodec/avcodec.h"
@@ -103,8 +110,8 @@ diff --color -ruN a/libavcodec/v4l2_buffers.c b/libavcodec/v4l2_buffers.c
      }
  
 diff --color -ruN a/libavcodec/v4l2_context.c b/libavcodec/v4l2_context.c
---- a/libavcodec/v4l2_context.c	2026-12-18 00:15:21.091301774 -0500
-+++ b/libavcodec/v4l2_context.c	2026-12-18 00:15:21.091725398 -0500
+--- a/libavcodec/v4l2_context.c	2026-12-18 15:57:04.562248908 -0500
++++ b/libavcodec/v4l2_context.c	2026-12-18 15:57:04.562516059 -0500
 @@ -471,24 +471,25 @@
  {
      struct v4l2_format *fmt = &ctx->format;
@@ -148,8 +155,8 @@ diff --color -ruN a/libavcodec/v4l2_context.c b/libavcodec/v4l2_context.c
  
  static int v4l2_get_raw_format(V4L2Context* ctx, enum AVPixelFormat *p)
 diff --color -ruN a/libavcodec/v4l2_fmt.c b/libavcodec/v4l2_fmt.c
---- a/libavcodec/v4l2_fmt.c	2026-12-18 00:15:21.088166408 -0500
-+++ b/libavcodec/v4l2_fmt.c	2026-12-18 00:15:21.088600002 -0500
+--- a/libavcodec/v4l2_fmt.c	2026-12-18 15:57:04.563428153 -0500
++++ b/libavcodec/v4l2_fmt.c	2026-12-18 15:57:04.563689034 -0500
 @@ -42,6 +42,17 @@
      { AV_FMT(RGB24),       AV_CODEC(RAWVIDEO),    V4L2_FMT(RGB24) },
      { AV_FMT(BGR0),        AV_CODEC(RAWVIDEO),    V4L2_FMT(BGR32) },
@@ -196,8 +203,8 @@ diff --color -ruN a/libavcodec/v4l2_fmt.c b/libavcodec/v4l2_fmt.c
  
  enum AVPixelFormat ff_v4l2_format_v4l2_to_avfmt(uint32_t v4l2_fmt, enum AVCodecID avcodec)
 diff --color -ruN a/libavcodec/v4l2_fmt.h b/libavcodec/v4l2_fmt.h
---- a/libavcodec/v4l2_fmt.h	2026-12-18 00:15:21.089045016 -0500
-+++ b/libavcodec/v4l2_fmt.h	2026-12-18 00:15:21.089451289 -0500
+--- a/libavcodec/v4l2_fmt.h	2026-12-18 15:57:04.564854309 -0500
++++ b/libavcodec/v4l2_fmt.h	2026-12-18 15:57:04.565154230 -0500
 @@ -31,5 +31,7 @@
  enum AVPixelFormat ff_v4l2_format_v4l2_to_avfmt(uint32_t v4l2_fmt, enum AVCodecID avcodec);
  uint32_t ff_v4l2_format_avcodec_to_v4l2(enum AVCodecID avcodec);
@@ -207,9 +214,169 @@ diff --color -ruN a/libavcodec/v4l2_fmt.h b/libavcodec/v4l2_fmt.h
  
  #endif /* AVCODEC_V4L2_FMT_H*/
 diff --color -ruN a/libavcodec/v4l2_m2m_enc.c b/libavcodec/v4l2_m2m_enc.c
---- a/libavcodec/v4l2_m2m_enc.c	2026-12-18 00:15:21.089837572 -0500
-+++ b/libavcodec/v4l2_m2m_enc.c	2026-12-18 00:15:21.090216365 -0500
-@@ -444,3 +444,5 @@
+--- a/libavcodec/v4l2_m2m_enc.c	2026-12-18 15:57:04.566183815 -0500
++++ b/libavcodec/v4l2_m2m_enc.c	2026-12-18 15:57:04.566463296 -0500
+@@ -26,6 +26,9 @@
+ #include <search.h>
+ #include "encode.h"
+ #include "libavcodec/avcodec.h"
++#include "libavcodec/bsf.h"
++#include "libavutil/imgutils.h"
++#include "libavutil/mem.h"
+ #include "libavutil/pixdesc.h"
+ #include "libavutil/pixfmt.h"
+ #include "libavutil/opt.h"
+@@ -193,7 +196,8 @@
+         v4l2_set_timeperframe(s, avctx->framerate.den, avctx->framerate.num);
+ 
+     /* set ext ctrls */
+-    v4l2_set_ext_ctrl(s, MPEG_CID(HEADER_MODE), MPEG_VIDEO(HEADER_MODE_SEPARATE), "header mode", 0);
++    /* Headers in front of the first frame, not in a packet of their own */
++    v4l2_set_ext_ctrl(s, MPEG_CID(HEADER_MODE), MPEG_VIDEO(HEADER_MODE_JOINED_WITH_1ST_FRAME), "header mode", 0);
+     v4l2_set_ext_ctrl(s, MPEG_CID(BITRATE) , avctx->bit_rate, "bit rate", 1);
+     v4l2_set_ext_ctrl(s, MPEG_CID(FRAME_RC_ENABLE), 1, "frame level rate control", 0);
+     v4l2_set_ext_ctrl(s, MPEG_CID(GOP_SIZE), avctx->gop_size,"gop size", 1);
+@@ -331,6 +335,111 @@
+     return ff_v4l2_context_dequeue_packet(capture, avpkt);
+ }
+ 
++/*
++ * Containers that want the stream headers up front, as Matroska does, need
++ * them before the first frame, and a V4L2 encoder may only write them in
++ * front of it. Encode one black frame with a second instance and keep the
++ * headers that the extract_extradata filter finds in it.
++ */
++static av_cold int v4l2_encode_extradata(AVCodecContext *avctx)
++{
++    const AVBitStreamFilter *filter = av_bsf_get_by_name("extract_extradata");
++    AVCodecContext *probe = NULL;
++    AVBSFContext *bsf = NULL;
++    AVFrame *frame = NULL;
++    AVPacket *pkt = NULL;
++    const uint8_t *data;
++    size_t size;
++    int ret;
++
++    if (!filter)
++        return AVERROR_BSF_NOT_FOUND;
++
++    probe = avcodec_alloc_context3(avctx->codec);
++    frame = av_frame_alloc();
++    pkt = av_packet_alloc();
++    if (!probe || !frame || !pkt) {
++        ret = AVERROR(ENOMEM);
++        goto out;
++    }
++    probe->width = avctx->width;
++    probe->height = avctx->height;
++    probe->pix_fmt = avctx->pix_fmt;
++    probe->time_base = avctx->time_base;
++    probe->framerate = avctx->framerate;
++    probe->bit_rate = avctx->bit_rate;
++    probe->gop_size = avctx->gop_size;
++    probe->max_b_frames = avctx->max_b_frames;
++    probe->profile = avctx->profile;
++    probe->level = avctx->level;
++    probe->color_range = avctx->color_range;
++    probe->color_primaries = avctx->color_primaries;
++    probe->color_trc = avctx->color_trc;
++    probe->colorspace = avctx->colorspace;
++    probe->flags = avctx->flags & ~AV_CODEC_FLAG_GLOBAL_HEADER;
++    ret = avcodec_open2(probe, avctx->codec, NULL);
++    if (ret < 0)
++        goto out;
++
++    frame->format = avctx->pix_fmt;
++    frame->width = avctx->width;
++    frame->height = avctx->height;
++    frame->pts = 0;
++    ret = av_frame_get_buffer(frame, 0);
++    if (ret < 0)
++        goto out;
++    ret = av_image_fill_black(frame->data, (const ptrdiff_t [4]){
++                                  frame->linesize[0], frame->linesize[1],
++                                  frame->linesize[2], frame->linesize[3] },
++                              frame->format, AVCOL_RANGE_MPEG,
++                              frame->width, frame->height);
++    if (ret < 0)
++        goto out;
++    ret = avcodec_send_frame(probe, frame);
++    if (ret >= 0)
++        ret = avcodec_send_frame(probe, NULL);
++    if (ret >= 0)
++        ret = avcodec_receive_packet(probe, pkt);
++    if (ret < 0)
++        goto out;
++
++    ret = av_bsf_alloc(filter, &bsf);
++    if (ret < 0)
++        goto out;
++    ret = avcodec_parameters_from_context(bsf->par_in, probe);
++    if (ret < 0)
++        goto out;
++    bsf->time_base_in = probe->time_base;
++    ret = av_bsf_init(bsf);
++    if (ret >= 0)
++        ret = av_bsf_send_packet(bsf, pkt);
++    if (ret >= 0)
++        ret = av_bsf_receive_packet(bsf, pkt);
++    if (ret < 0)
++        goto out;
++
++    data = av_packet_get_side_data(pkt, AV_PKT_DATA_NEW_EXTRADATA, &size);
++    if (!data || !size) {
++        av_log(avctx, AV_LOG_WARNING, "no stream headers in the first frame\n");
++        goto out;
++    }
++    avctx->extradata = av_mallocz(size + AV_INPUT_BUFFER_PADDING_SIZE);
++    if (!avctx->extradata) {
++        ret = AVERROR(ENOMEM);
++        goto out;
++    }
++    memcpy(avctx->extradata, data, size);
++    avctx->extradata_size = size;
++    ret = 0;
++
++out:
++    av_bsf_free(&bsf);
++    av_packet_free(&pkt);
++    av_frame_free(&frame);
++    avcodec_free_context(&probe);
++    return ret;
++}
++
+ static av_cold int v4l2_encode_init(AVCodecContext *avctx)
+ {
+     V4L2Context *capture, *output;
+@@ -378,7 +487,16 @@
+         return AVERROR(EINVAL);
+     }
+ 
+-    return v4l2_prepare_encoder(s);
++    ret = v4l2_prepare_encoder(s);
++    if (ret < 0)
++        return ret;
++
++    /* VP8 and VP9 have no stream headers to give */
++    if (avctx->flags & AV_CODEC_FLAG_GLOBAL_HEADER &&
++        avctx->codec_id != AV_CODEC_ID_VP8 && avctx->codec_id != AV_CODEC_ID_VP9)
++        return v4l2_encode_extradata(avctx);
++
++    return 0;
+ }
+ 
+ static av_cold int v4l2_encode_close(AVCodecContext *avctx)
+@@ -434,8 +552,7 @@
+         .defaults       = v4l2_m2m_defaults, \
+         .p.capabilities = AV_CODEC_CAP_HARDWARE | AV_CODEC_CAP_DELAY, \
+         .color_ranges   = AVCOL_RANGE_MPEG, \
+-        .caps_internal  = FF_CODEC_CAP_NOT_INIT_THREADSAFE | \
+-                          FF_CODEC_CAP_INIT_CLEANUP, \
++        .caps_internal  = FF_CODEC_CAP_INIT_CLEANUP, \
+         .p.wrapper_name = "v4l2m2m", \
+     }
+ 
+@@ -444,3 +561,5 @@
  M2MENC(h264, "H.264", options,       AV_CODEC_ID_H264);
  M2MENC(hevc, "HEVC",  options,       AV_CODEC_ID_HEVC);
  M2MENC(vp8,  "VP8",   options,       AV_CODEC_ID_VP8);
