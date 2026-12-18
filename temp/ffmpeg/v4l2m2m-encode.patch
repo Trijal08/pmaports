@@ -1,5 +1,5 @@
 From: Trijal Saha <trijalsaha2012@gmail.com>
-Subject: [PATCH] avcodec/v4l2_m2m: VP9 and AV1 encoders, stream headers, exact formats
+Subject: [PATCH] avcodec/v4l2_m2m: VP9 and AV1 encoders, stream headers, colour, exact formats
 
 A V4L2 encoder may want more lines than the frame has, for alignment. The
 frame was then read past its end. Copy only its own lines, each plane at
@@ -16,11 +16,15 @@ headers from a frame encoded by a second instance at init; init touches
 only its own context, so it no longer takes the codec lock it would wait
 on.
 
+Tell the encoder the colorimetry of its frames on the OUTPUT format, the
+HEVC profile, and the HDR10 static metadata of the input through the
+standard V4L2 controls, so that an HDR10 source stays HDR10.
+
 And add vp9_v4l2m2m and av1_v4l2m2m.
 ---
 diff --color -ruN a/configure b/configure
---- a/configure	2026-12-18 15:57:04.558085541 -0500
-+++ b/configure	2026-12-18 15:57:04.558452583 -0500
+--- a/configure	2026-12-18 16:21:47.856069511 -0500
++++ b/configure	2026-12-18 16:21:47.856120055 -0500
 @@ -3696,6 +3696,8 @@
  vp8_vaapi_encoder_select="vaapi_encode"
  vp8_v4l2m2m_decoder_deps="v4l2_m2m vp8_v4l2_m2m"
@@ -39,8 +43,8 @@ diff --color -ruN a/configure b/configure
  
  if enabled v4l2_request; then
 diff --color -ruN a/libavcodec/allcodecs.c b/libavcodec/allcodecs.c
---- a/libavcodec/allcodecs.c	2026-12-18 15:57:04.559455657 -0500
-+++ b/libavcodec/allcodecs.c	2026-12-18 15:57:04.559724598 -0500
+--- a/libavcodec/allcodecs.c	2026-12-18 16:21:47.857757493 -0500
++++ b/libavcodec/allcodecs.c	2026-12-18 16:21:47.858034914 -0500
 @@ -921,6 +921,8 @@
  extern const FFCodec ff_vp8_mediacodec_encoder;
  extern const FFCodec ff_vp8_qsv_decoder;
@@ -51,8 +55,8 @@ diff --color -ruN a/libavcodec/allcodecs.c b/libavcodec/allcodecs.c
  extern const FFCodec ff_vp9_amf_decoder;
  extern const FFCodec ff_vp9_cuvid_decoder;
 diff --color -ruN a/libavcodec/v4l2_buffers.c b/libavcodec/v4l2_buffers.c
---- a/libavcodec/v4l2_buffers.c	2026-12-18 15:57:04.560854813 -0500
-+++ b/libavcodec/v4l2_buffers.c	2026-12-18 15:57:04.561253854 -0500
+--- a/libavcodec/v4l2_buffers.c	2026-12-18 16:21:47.858953345 -0500
++++ b/libavcodec/v4l2_buffers.c	2026-12-18 16:21:47.859211095 -0500
 @@ -33,6 +33,7 @@
  #endif
  #include "libavcodec/avcodec.h"
@@ -110,17 +114,91 @@ diff --color -ruN a/libavcodec/v4l2_buffers.c b/libavcodec/v4l2_buffers.c
      }
  
 diff --color -ruN a/libavcodec/v4l2_context.c b/libavcodec/v4l2_context.c
---- a/libavcodec/v4l2_context.c	2026-12-18 15:57:04.562248908 -0500
-+++ b/libavcodec/v4l2_context.c	2026-12-18 15:57:04.562516059 -0500
-@@ -471,24 +471,25 @@
+--- a/libavcodec/v4l2_context.c	2026-12-18 16:21:47.860290677 -0500
++++ b/libavcodec/v4l2_context.c	2026-12-18 16:21:47.860582877 -0500
+@@ -467,28 +467,89 @@
+     return ioctl(ctx_to_m2mctx(ctx)->fd, VIDIOC_REQBUFS, &req);
+ }
+ 
++/* The colorimetry of the frames an encoder is given, for its stream */
++static void v4l2_set_colorimetry(V4L2Context *ctx)
++{
++    AVCodecContext *avctx = ctx_to_m2mctx(ctx)->avctx;
++    uint32_t cs = V4L2_COLORSPACE_DEFAULT, xfer = V4L2_XFER_FUNC_DEFAULT;
++    uint32_t enc = V4L2_YCBCR_ENC_DEFAULT, quant = V4L2_QUANTIZATION_DEFAULT;
++
++    if (!V4L2_TYPE_IS_OUTPUT(ctx->type) || !avctx || !av_codec_is_encoder(avctx->codec))
++        return;
++
++    switch (avctx->color_primaries) {
++    case AVCOL_PRI_BT709:     cs = V4L2_COLORSPACE_REC709; break;
++    case AVCOL_PRI_BT470M:    cs = V4L2_COLORSPACE_470_SYSTEM_M; break;
++    case AVCOL_PRI_BT470BG:   cs = V4L2_COLORSPACE_470_SYSTEM_BG; break;
++    case AVCOL_PRI_SMPTE170M: cs = V4L2_COLORSPACE_SMPTE170M; break;
++    case AVCOL_PRI_SMPTE240M: cs = V4L2_COLORSPACE_SMPTE240M; break;
++    case AVCOL_PRI_BT2020:    cs = V4L2_COLORSPACE_BT2020; break;
++    case AVCOL_PRI_SMPTE431:  cs = V4L2_COLORSPACE_DCI_P3; break;
++    default: break;
++    }
++    switch (avctx->color_trc) {
++    case AVCOL_TRC_BT709:
++    case AVCOL_TRC_SMPTE170M:
++    case AVCOL_TRC_BT2020_10:
++    case AVCOL_TRC_BT2020_12:    xfer = V4L2_XFER_FUNC_709; break;
++    case AVCOL_TRC_SMPTE240M:    xfer = V4L2_XFER_FUNC_SMPTE240M; break;
++    case AVCOL_TRC_LINEAR:       xfer = V4L2_XFER_FUNC_NONE; break;
++    case AVCOL_TRC_IEC61966_2_1: xfer = V4L2_XFER_FUNC_SRGB; break;
++    case AVCOL_TRC_SMPTE2084:    xfer = V4L2_XFER_FUNC_SMPTE2084; break;
++    case AVCOL_TRC_SMPTE428:     xfer = V4L2_XFER_FUNC_DCI_P3; break;
++    default: break;
++    }
++    switch (avctx->colorspace) {
++    case AVCOL_SPC_BT709:      enc = V4L2_YCBCR_ENC_709; break;
++    case AVCOL_SPC_BT470BG:
++    case AVCOL_SPC_SMPTE170M:  enc = V4L2_YCBCR_ENC_601; break;
++    case AVCOL_SPC_SMPTE240M:  enc = V4L2_YCBCR_ENC_SMPTE240M; break;
++    case AVCOL_SPC_BT2020_NCL: enc = V4L2_YCBCR_ENC_BT2020; break;
++    case AVCOL_SPC_BT2020_CL:  enc = V4L2_YCBCR_ENC_BT2020_CONST_LUM; break;
++    default: break;
++    }
++    if (avctx->color_range == AVCOL_RANGE_JPEG)
++        quant = V4L2_QUANTIZATION_FULL_RANGE;
++    else if (avctx->color_range == AVCOL_RANGE_MPEG)
++        quant = V4L2_QUANTIZATION_LIM_RANGE;
++
++    if (V4L2_TYPE_IS_MULTIPLANAR(ctx->type)) {
++        ctx->format.fmt.pix_mp.colorspace = cs;
++        ctx->format.fmt.pix_mp.xfer_func = xfer;
++        ctx->format.fmt.pix_mp.ycbcr_enc = enc;
++        ctx->format.fmt.pix_mp.quantization = quant;
++    } else {
++        ctx->format.fmt.pix.colorspace = cs;
++        ctx->format.fmt.pix.xfer_func = xfer;
++        ctx->format.fmt.pix.ycbcr_enc = enc;
++        ctx->format.fmt.pix.quantization = quant;
++    }
++}
++
+ static inline int v4l2_try_raw_format(V4L2Context* ctx, enum AVPixelFormat pixfmt)
  {
      struct v4l2_format *fmt = &ctx->format;
      uint32_t v4l2_fmt;
 -    int ret;
-+    int i, ret;
- 
+-
 -    v4l2_fmt = ff_v4l2_format_avfmt_to_v4l2(pixfmt);
 -    if (!v4l2_fmt)
+-        return AVERROR(EINVAL);
+-
+-    if (V4L2_TYPE_IS_MULTIPLANAR(ctx->type))
+-        fmt->fmt.pix_mp.pixelformat = v4l2_fmt;
+-    else
+-        fmt->fmt.pix.pixelformat = v4l2_fmt;
+-
+-    fmt->type = ctx->type;
++    int i, ret;
+ 
+-    ret = ioctl(ctx_to_m2mctx(ctx)->fd, VIDIOC_TRY_FMT, fmt);
+-    if (ret)
 -        return AVERROR(EINVAL);
 +    /* A layout may have more than one fourcc; take the first the driver has */
 +    for (i = 0; (v4l2_fmt = ff_v4l2_format_avfmt_to_v4l2_nth(pixfmt, i)); i++) {
@@ -130,6 +208,7 @@ diff --color -ruN a/libavcodec/v4l2_context.c b/libavcodec/v4l2_context.c
 +            fmt->fmt.pix.pixelformat = v4l2_fmt;
 +
 +        fmt->type = ctx->type;
++        v4l2_set_colorimetry(ctx);
 +
 +        ret = ioctl(ctx_to_m2mctx(ctx)->fd, VIDIOC_TRY_FMT, fmt);
 +        /* A driver may answer with another format rather than fail */
@@ -138,25 +217,14 @@ diff --color -ruN a/libavcodec/v4l2_context.c b/libavcodec/v4l2_context.c
 +            return 0;
 +    }
  
--    if (V4L2_TYPE_IS_MULTIPLANAR(ctx->type))
--        fmt->fmt.pix_mp.pixelformat = v4l2_fmt;
--    else
--        fmt->fmt.pix.pixelformat = v4l2_fmt;
--
--    fmt->type = ctx->type;
--
--    ret = ioctl(ctx_to_m2mctx(ctx)->fd, VIDIOC_TRY_FMT, fmt);
--    if (ret)
--        return AVERROR(EINVAL);
--
 -    return 0;
 +    return AVERROR(EINVAL);
  }
  
  static int v4l2_get_raw_format(V4L2Context* ctx, enum AVPixelFormat *p)
 diff --color -ruN a/libavcodec/v4l2_fmt.c b/libavcodec/v4l2_fmt.c
---- a/libavcodec/v4l2_fmt.c	2026-12-18 15:57:04.563428153 -0500
-+++ b/libavcodec/v4l2_fmt.c	2026-12-18 15:57:04.563689034 -0500
+--- a/libavcodec/v4l2_fmt.c	2026-12-18 16:21:47.861489828 -0500
++++ b/libavcodec/v4l2_fmt.c	2026-12-18 16:21:47.861748119 -0500
 @@ -42,6 +42,17 @@
      { AV_FMT(RGB24),       AV_CODEC(RAWVIDEO),    V4L2_FMT(RGB24) },
      { AV_FMT(BGR0),        AV_CODEC(RAWVIDEO),    V4L2_FMT(BGR32) },
@@ -203,8 +271,8 @@ diff --color -ruN a/libavcodec/v4l2_fmt.c b/libavcodec/v4l2_fmt.c
  
  enum AVPixelFormat ff_v4l2_format_v4l2_to_avfmt(uint32_t v4l2_fmt, enum AVCodecID avcodec)
 diff --color -ruN a/libavcodec/v4l2_fmt.h b/libavcodec/v4l2_fmt.h
---- a/libavcodec/v4l2_fmt.h	2026-12-18 15:57:04.564854309 -0500
-+++ b/libavcodec/v4l2_fmt.h	2026-12-18 15:57:04.565154230 -0500
+--- a/libavcodec/v4l2_fmt.h	2026-12-18 16:21:47.862639050 -0500
++++ b/libavcodec/v4l2_fmt.h	2026-12-18 16:21:47.862984850 -0500
 @@ -31,5 +31,7 @@
  enum AVPixelFormat ff_v4l2_format_v4l2_to_avfmt(uint32_t v4l2_fmt, enum AVCodecID avcodec);
  uint32_t ff_v4l2_format_avcodec_to_v4l2(enum AVCodecID avcodec);
@@ -214,19 +282,83 @@ diff --color -ruN a/libavcodec/v4l2_fmt.h b/libavcodec/v4l2_fmt.h
  
  #endif /* AVCODEC_V4L2_FMT_H*/
 diff --color -ruN a/libavcodec/v4l2_m2m_enc.c b/libavcodec/v4l2_m2m_enc.c
---- a/libavcodec/v4l2_m2m_enc.c	2026-12-18 15:57:04.566183815 -0500
-+++ b/libavcodec/v4l2_m2m_enc.c	2026-12-18 15:57:04.566463296 -0500
-@@ -26,6 +26,9 @@
+--- a/libavcodec/v4l2_m2m_enc.c	2026-12-18 16:21:47.863917801 -0500
++++ b/libavcodec/v4l2_m2m_enc.c	2026-12-18 16:21:47.864182642 -0500
+@@ -26,6 +26,11 @@
  #include <search.h>
  #include "encode.h"
  #include "libavcodec/avcodec.h"
 +#include "libavcodec/bsf.h"
 +#include "libavutil/imgutils.h"
++#include "libavutil/mastering_display_metadata.h"
++#include "libavutil/mathematics.h"
 +#include "libavutil/mem.h"
  #include "libavutil/pixdesc.h"
  #include "libavutil/pixfmt.h"
  #include "libavutil/opt.h"
-@@ -193,7 +196,8 @@
+@@ -171,6 +176,61 @@
+                "the v4l2 driver does not support end of stream VIDIOC_SUBSCRIBE_EVENT\n");
+ }
+ 
++/* HDR10 static metadata of the input, for the encoder to put in the stream */
++static void v4l2_set_hdr10(V4L2m2mContext *s)
++{
++    AVCodecContext *avctx = s->avctx;
++    const AVFrameSideData *sd;
++    struct v4l2_ext_control ctrl = { 0 };
++    struct v4l2_ext_controls ctrls = { .which = V4L2_CTRL_WHICH_CUR_VAL, .count = 1, .controls = &ctrl };
++
++    sd = av_frame_side_data_get(avctx->decoded_side_data, avctx->nb_decoded_side_data,
++                                AV_FRAME_DATA_MASTERING_DISPLAY_METADATA);
++    if (sd) {
++        const AVMasteringDisplayMetadata *mdm = (const AVMasteringDisplayMetadata *)sd->data;
++        struct v4l2_ctrl_hdr10_mastering_display m = { 0 };
++        /* The SEI's order is green, blue, red; FFmpeg's red, green, blue */
++        static const int order[3] = { 1, 2, 0 };
++        int i;
++
++        if (mdm->has_primaries) {
++            for (i = 0; i < 3; i++) {
++                m.display_primaries_x[i] = av_rescale(mdm->display_primaries[order[i]][0].num, 50000,
++                                                      mdm->display_primaries[order[i]][0].den);
++                m.display_primaries_y[i] = av_rescale(mdm->display_primaries[order[i]][1].num, 50000,
++                                                      mdm->display_primaries[order[i]][1].den);
++            }
++            m.white_point_x = av_rescale(mdm->white_point[0].num, 50000, mdm->white_point[0].den);
++            m.white_point_y = av_rescale(mdm->white_point[1].num, 50000, mdm->white_point[1].den);
++        }
++        if (mdm->has_luminance) {
++            m.max_display_mastering_luminance = av_rescale(mdm->max_luminance.num, 10000, mdm->max_luminance.den);
++            m.min_display_mastering_luminance = av_rescale(mdm->min_luminance.num, 10000, mdm->min_luminance.den);
++        }
++        ctrl.id = V4L2_CID_COLORIMETRY_HDR10_MASTERING_DISPLAY;
++        ctrl.size = sizeof(m);
++        ctrl.ptr = &m;
++        if (ioctl(s->fd, VIDIOC_S_EXT_CTRLS, &ctrls) < 0)
++            av_log(avctx, AV_LOG_WARNING, "Failed to set the mastering display metadata\n");
++    }
++
++    sd = av_frame_side_data_get(avctx->decoded_side_data, avctx->nb_decoded_side_data,
++                                AV_FRAME_DATA_CONTENT_LIGHT_LEVEL);
++    if (sd) {
++        const AVContentLightMetadata *clm = (const AVContentLightMetadata *)sd->data;
++        struct v4l2_ctrl_hdr10_cll_info cll = {
++            .max_content_light_level = FFMIN(clm->MaxCLL, UINT16_MAX),
++            .max_pic_average_light_level = FFMIN(clm->MaxFALL, UINT16_MAX),
++        };
++
++        ctrl.id = V4L2_CID_COLORIMETRY_HDR10_CLL_INFO;
++        ctrl.size = sizeof(cll);
++        ctrl.ptr = &cll;
++        if (ioctl(s->fd, VIDIOC_S_EXT_CTRLS, &ctrls) < 0)
++            av_log(avctx, AV_LOG_WARNING, "Failed to set the content light level\n");
++    }
++}
++
+ static int v4l2_prepare_encoder(V4L2m2mContext *s)
+ {
+     AVCodecContext *avctx = s->avctx;
+@@ -193,7 +253,8 @@
          v4l2_set_timeperframe(s, avctx->framerate.den, avctx->framerate.num);
  
      /* set ext ctrls */
@@ -236,7 +368,25 @@ diff --color -ruN a/libavcodec/v4l2_m2m_enc.c b/libavcodec/v4l2_m2m_enc.c
      v4l2_set_ext_ctrl(s, MPEG_CID(BITRATE) , avctx->bit_rate, "bit rate", 1);
      v4l2_set_ext_ctrl(s, MPEG_CID(FRAME_RC_ENABLE), 1, "frame level rate control", 0);
      v4l2_set_ext_ctrl(s, MPEG_CID(GOP_SIZE), avctx->gop_size,"gop size", 1);
-@@ -331,6 +335,111 @@
+@@ -233,6 +294,17 @@
+         qmin = 1;
+         qmax = 31;
+         break;
++    case AV_CODEC_ID_HEVC:
++        if (avctx->profile == AV_PROFILE_HEVC_MAIN)
++            v4l2_set_ext_ctrl(s, MPEG_CID(HEVC_PROFILE), MPEG_VIDEO(HEVC_PROFILE_MAIN), "hevc profile", 1);
++        else if (avctx->profile == AV_PROFILE_HEVC_MAIN_10)
++            v4l2_set_ext_ctrl(s, MPEG_CID(HEVC_PROFILE), MPEG_VIDEO(HEVC_PROFILE_MAIN_10), "hevc profile", 1);
++        v4l2_set_hdr10(s);
++        qmin_cid = MPEG_CID(HEVC_MIN_QP);
++        qmax_cid = MPEG_CID(HEVC_MAX_QP);
++        qmin = 0;
++        qmax = 51;
++        break;
+     case AV_CODEC_ID_H263:
+         qmin_cid = MPEG_CID(H263_MIN_QP);
+         qmax_cid = MPEG_CID(H263_MAX_QP);
+@@ -331,6 +403,111 @@
      return ff_v4l2_context_dequeue_packet(capture, avpkt);
  }
  
@@ -348,7 +498,7 @@ diff --color -ruN a/libavcodec/v4l2_m2m_enc.c b/libavcodec/v4l2_m2m_enc.c
  static av_cold int v4l2_encode_init(AVCodecContext *avctx)
  {
      V4L2Context *capture, *output;
-@@ -378,7 +487,16 @@
+@@ -378,7 +555,16 @@
          return AVERROR(EINVAL);
      }
  
@@ -366,7 +516,7 @@ diff --color -ruN a/libavcodec/v4l2_m2m_enc.c b/libavcodec/v4l2_m2m_enc.c
  }
  
  static av_cold int v4l2_encode_close(AVCodecContext *avctx)
-@@ -434,8 +552,7 @@
+@@ -434,8 +620,7 @@
          .defaults       = v4l2_m2m_defaults, \
          .p.capabilities = AV_CODEC_CAP_HARDWARE | AV_CODEC_CAP_DELAY, \
          .color_ranges   = AVCOL_RANGE_MPEG, \
@@ -376,7 +526,7 @@ diff --color -ruN a/libavcodec/v4l2_m2m_enc.c b/libavcodec/v4l2_m2m_enc.c
          .p.wrapper_name = "v4l2m2m", \
      }
  
-@@ -444,3 +561,5 @@
+@@ -444,3 +629,5 @@
  M2MENC(h264, "H.264", options,       AV_CODEC_ID_H264);
  M2MENC(hevc, "HEVC",  options,       AV_CODEC_ID_HEVC);
  M2MENC(vp8,  "VP8",   options,       AV_CODEC_ID_VP8);

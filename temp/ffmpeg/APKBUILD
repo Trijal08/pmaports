@@ -13,7 +13,7 @@ maintainer="Achill Gilgenast <achill@achill.org>"
 pkgname=ffmpeg
 _pkgver=9.1
 pkgver=9999$_pkgver
-pkgrel=6
+pkgrel=7
 pkgdesc="Complete and free Internet live audio and video broadcasting solution for Linux/Unix"
 url="https://ffmpeg.org/"
 arch="aarch64"
@@ -422,5 +422,5 @@ sha512sums="
 7789eddf3225ba09123c728b3ea40dc4fa795636d569bc1907393f06374225049c064ca861fe2a231a8a2fc6f6863cd222ff4980b104ab55812fa0237119cda1  v4l2-m2m-drm-prime.patch
 31e12580eb6fec147f9cd6757f9af5966acc53d516be56681ee985562aee5b34b9c83e4b930c614c8fe28cfbcb757084f02d1001a4c75af66cf20b415e08391a  v4l2-m2m-hdr-metadata.patch
 8eb18bf1eae196db8ab762c4c448eff7f4822e8f9c4ab5d84ec99a981162ebb590e02ffc9c202d4640a81fe51374230898cf4ef77ced39f768abe57123ffe121  v4l2-request-av1.patch
-4a51b075d77062e05f8cf86407600b1a704fe941dc8fe6316e6b05826301eeb07e0ecc581ac7491dc9cc827265100a109bf065d279c1183905f79a74d9a9653f  v4l2m2m-encode.patch
+b96008dcab5da2fa23579a8b76dc63e84ec94e618e274a3c9e1cfdc633f183cd4848d5f468d41b48f917a64602a1047f0f6e517419347d2fd7733e3b7c3d1597  v4l2m2m-encode.patch
 "
