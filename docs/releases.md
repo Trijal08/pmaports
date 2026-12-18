@@ -19,7 +19,8 @@ appear, but you will get a more a more tried and tested, solid experience.
 |:---------:|:------------------:|:-----------:|:---------------------------------:|:----------------:|:--------------:|:----------:|
 |  edge     | -                  | -           | Edge                              | main             | master         | -          |
 |  v26.06   | [2026-06-21][2606] | 2027-01-31  | Alpen Avocado                     | v26.06           | 3.24-stable    | [#33][m33] |
-|  v26.12   | 2026-12-xx         | 2027-07-31  | *(upcoming)*                      | v26.12           | 3.25-stable    | [#35][m35] |
+|  v26.12   | [2026-12-18][2612] | 2027-07-31  | Blossom Banana                    | v26.12           | 3.25-stable    | [#35][m35] |
+|  v27.06   | 2027-06-xx         | 2028-01-31  | *(upcoming)*                      | v27.06           | 3.26-stable    | [#38][m38] |
 
 ## End of Life
 
@@ -38,6 +39,7 @@ appear, but you will get a more a more tried and tested, solid experience.
 | v21.03   | [2021-03-31][2103] | Beta 2                                                    | v21.03           | 3.13-stable    | [#8][m8]    |
 | v20.05   | [2020-05-31][2005] | Beta 1                                                    | v20.05           | 3.12-stable    | [#2][m2]    |
 
+[2612]: https://nura.eco/blog/2026/12/18/v26.12-release/
 [2606]: https://nura.eco/blog/2026/06/21/v26.06-release/
 [2512]: https://nura.eco/blog/2025/12/23/v25.12-release/
 [2506]: https://nura.eco/blog/2025/06/22/v25.06-release/
@@ -52,6 +54,7 @@ appear, but you will get a more a more tried and tested, solid experience.
 [2103]: https://nura.eco/blog/2021/03/31/v21.03-release/
 [2005]: https://nura.eco/blog/2020/05/31/three-years/#stable-release-channel
 
+[m38]: https://gitlab.postmarketos.org/groups/postmarketOS/-/milestones/38
 [m35]: https://gitlab.postmarketos.org/groups/postmarketOS/-/milestones/35
 [m33]: https://gitlab.postmarketos.org/groups/postmarketOS/-/milestones/33
 [m31]: https://gitlab.postmarketos.org/groups/postmarketOS/-/milestones/31
