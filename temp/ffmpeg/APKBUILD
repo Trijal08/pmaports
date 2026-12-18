@@ -3,8 +3,9 @@
 # players that copy the frames (v4l2-m2m-cached.patch), or let them not copy at
 # all (v4l2-m2m-drm-prime.patch), with the right colours and brightness for HDR
 # (v4l2-m2m-hdr-metadata.patch). Also adds the kind of decoder that leaves parsing
-# to userspace, for AV1 (v4l2-request-av1.patch), and an AV1 encoder for V4L2,
-# with frames copied right into encoders that want more lines (v4l2m2m-encode.patch)
+# to userspace, for AV1 (v4l2-request-av1.patch), and VP9 and AV1 encoders for
+# V4L2, with frames copied right into encoders that want more lines
+# (v4l2m2m-encode.patch)
 # Contributor: Sergei Lukin <sergej.lukin@gmail.com>
 # Contributor: Łukasz Jendrysik <scadu@yandex.com>
 # Contributor: Jakub Skrzypnik <j.skrzypnik@openmailbox.org>
@@ -12,7 +13,7 @@ maintainer="Achill Gilgenast <achill@achill.org>"
 pkgname=ffmpeg
 _pkgver=9.1
 pkgver=9999$_pkgver
-pkgrel=4
+pkgrel=5
 pkgdesc="Complete and free Internet live audio and video broadcasting solution for Linux/Unix"
 url="https://ffmpeg.org/"
 arch="aarch64"
@@ -421,5 +422,5 @@ sha512sums="
 7789eddf3225ba09123c728b3ea40dc4fa795636d569bc1907393f06374225049c064ca861fe2a231a8a2fc6f6863cd222ff4980b104ab55812fa0237119cda1  v4l2-m2m-drm-prime.patch
 31e12580eb6fec147f9cd6757f9af5966acc53d516be56681ee985562aee5b34b9c83e4b930c614c8fe28cfbcb757084f02d1001a4c75af66cf20b415e08391a  v4l2-m2m-hdr-metadata.patch
 8eb18bf1eae196db8ab762c4c448eff7f4822e8f9c4ab5d84ec99a981162ebb590e02ffc9c202d4640a81fe51374230898cf4ef77ced39f768abe57123ffe121  v4l2-request-av1.patch
-6b385540afc2c852deea3601c89f806e91035f29ad81287808ebb9f7a16b0ff9f96adb25186df651965454afe8ac8715699c7b5894e180a881ab7e60bff0e403  v4l2m2m-encode.patch
+03045d9b4e1c3fbd65c27592559dd424fd8eb8a015416ae5cd2c4e96c6617de6aba7fb92ffaf7c1505b1a14f3af4f9d69d6de17e67d8749d25731043da99ecaa  v4l2m2m-encode.patch
 "
