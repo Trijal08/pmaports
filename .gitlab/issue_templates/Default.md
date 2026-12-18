@@ -35,8 +35,8 @@
 	Replace space inside `[ ]` with `x` to fill the checkbox
 -->
 * [ ] edge (`main` branch)
-* [ ] `v26.06`
 * [ ] `v26.12`
+* [ ] `v26.06` (supported until 2027-01-31)
 
 * [ ] I confirm that the issue still is present after running `sudo apk upgrade -a` (classic variant) or after booting latest available image (duranium variant)
 
