@@ -1,7 +1,7 @@
 maintainer="Trijal Saha <trijalsaha2012@gmail.com>"
 pkgname=linux-postmarketos-zumapro
 pkgver=7.4_rc6
-pkgrel=27
+pkgrel=28
 pkgdesc="Google zumapro (Pixel 9 Series) close-to-mainline kernel"
 arch="aarch64"
 _carch="arm64"
@@ -36,7 +36,7 @@ makedepends="
 # Source
 _owner="Trijal08"
 _repository="kernel-mainline"
-_commit="e2801f1611e018f1a770bdce230e0062c70ca326"
+_commit="410cb04cbeba7060a8e5d1281adca9efa4ee5d1c"
 _config="config-$_flavor.$arch"
 source="
 	$pkgname-$_commit.tar.gz::https://github.com/$_owner/$_repository/archive/$_commit.tar.gz
@@ -90,6 +90,6 @@ package() {
 }
 
 sha512sums="
-d99f02be2fc0201ba292d1631957ce8d64b71ca8bc30e9745c67a87f7a501f01b06cbbdae6990b63cdcc6734e612116765bec506d0b202b4fbfa21ff2d6a6e96  linux-postmarketos-zumapro-e2801f1611e018f1a770bdce230e0062c70ca326.tar.gz
+ee991f927567ffde5b484931ec3e4562c5c8f761fe03aa7821cb22bbb061b4b3e4419bf16ef39515342252124a090bdd5044d226a963cb54cc9bfdafaeae4211  linux-postmarketos-zumapro-410cb04cbeba7060a8e5d1281adca9efa4ee5d1c.tar.gz
 af7411521264ba70172f21074c07f7752b8b882c95d5115462a58b5792ece49c593b16a9a15a87c66ac081c83505ba85528841ae25ed577583629ca7da063af9  config-postmarketos-zumapro.aarch64
 "
