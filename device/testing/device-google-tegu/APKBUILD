@@ -2,7 +2,7 @@ maintainer="Trijal Saha <trijalsaha2012@gmail.com>"
 pkgname=device-google-tegu
 pkgdesc="Google Pixel 9a"
 pkgver=1
-pkgrel=3
+pkgrel=4
 url="https://postmarketos.org"
 license="MIT"
 arch="aarch64"
@@ -17,6 +17,7 @@ depends="
 	firmware-google-tegu-aoc
 	firmware-google-tegu-haptics
 	firmware-google-tegu-mfc
+	firmware-google-tegu-tpu
 	alsa-ucm-conf-zumapro
 	linux-firmware-arm
 	linux-firmware-cirrus
