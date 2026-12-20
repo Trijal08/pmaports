@@ -1,8 +1,8 @@
 # Reference: <https://nura.eco/devicepkg>
-# Co-Maintainer: Barnabas Czeman <barnabas.czeman@postmarketos.org>
+# Co-Maintainer: Barnabas Czeman <barnabas.czeman@nura.eco>
 maintainer="Biswapriyo Nath <nathbappai@gmail.com>"
-pkgname=device-xiaomi-ginkgo
-pkgdesc="Xiaomi Redmi Note 8"
+pkgname=device-qcom-sm61x5
+pkgdesc="Generic device package for Qualcomm SM6115/SM6125-based devices"
 pkgver=1
 pkgrel=0
 url="https://nura.eco"
@@ -10,14 +10,15 @@ license="MIT"
 arch="aarch64"
 options="!check !archcheck"
 depends="
-	android-tools-mkbootimg
 	linux-nura-qcom-sm61x5
 	postmarketos-base
+	systemd-boot
 "
 makedepends="devicepkg-dev"
 source="
 	deviceinfo
 	kernel-cmdline.conf
+	modules-initfs
 "
 
 build() {
@@ -29,6 +30,7 @@ package() {
 }
 
 sha512sums="
-17e52b17fcf723b41cb179e11595f2c40b4eb98a67e590a4e7435159e01849b5b6947d8240d09950022d796260a2b9f2ff6157778e58171a7f9a1ae2b9bc9330  deviceinfo
+3aa67fe7857c8655030b0876f8f48eec42764f741a909e96158bff5771b1041bad44aef71c7807f87f9466a3d5ad946183135f83ad37156ea6eccdfe3f295a9a  deviceinfo
 2b5d4ffa85b94bb81e21883c64955480fb09d50f7dd52118763f6b0b136ba7e3efe08ef29a759fa00ec1d7d0a9e87ba08d41f378452e0f41ff9881db34ec777c  kernel-cmdline.conf
+031265ea5f04cdddac7cdfd7f189e66893cd65259b92d586a7f72f8e0509ca1c6c6262e3dc81987dc9c625a19d88112721db5cb5257bc84c76f38fc81b8794e4  modules-initfs
 "
