@@ -1,7 +1,7 @@
 maintainer="Trijal Saha <trijalsaha2012@gmail.com>"
 pkgname=firmware-google-komodo
 pkgver=20260627
-pkgrel=3
+pkgrel=4
 pkgdesc="Firmware for Google Pixel 9 Pro XL"
 subpackages="
 	$pkgname-fp
@@ -14,6 +14,7 @@ subpackages="
 	$pkgname-haptics
 	$pkgname-mfc
 	$pkgname-tpu
+	$pkgname-dsp
 	"
 arch="aarch64"
 _carch="arm64"
@@ -370,6 +371,17 @@ tpu() {
 
 	install -Dm644 "$builddir"/proprietary/vendor/firmware/google/edgetpu-rio.fw \
 		"$subpkgdir/usr/lib/firmware/google/edgetpu-rio.fw"
+}
+dsp() {
+	pkgdesc="Google Pixel 9 Pro XL GXP DSP firmware"
+
+	install -Dm644 "$builddir"/proprietary/vendor/firmware/google/gxp-callisto.fw \
+		"$subpkgdir/usr/lib/firmware/google/gxp-callisto.fw"
+	local core
+	for core in 0 1 2; do
+		install -Dm644 "$builddir"/proprietary/vendor/firmware/gxp_callisto_fw_core$core \
+			"$subpkgdir/usr/lib/firmware/google/gxp_callisto_fw_core$core"
+	done
 }
 
 fp() {

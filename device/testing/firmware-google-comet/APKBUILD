@@ -1,7 +1,7 @@
 maintainer="Trijal Saha <trijalsaha2012@gmail.com>"
 pkgname=firmware-google-comet
 pkgver=20260627
-pkgrel=3
+pkgrel=4
 pkgdesc="Firmware for Google Pixel 9 Pro Fold"
 subpackages="
 	$pkgname-brcm_a0
@@ -13,6 +13,7 @@ subpackages="
 	$pkgname-haptics
 	$pkgname-mfc
 	$pkgname-tpu
+	$pkgname-dsp
 	"
 arch="aarch64"
 _carch="arm64"
@@ -349,6 +350,17 @@ tpu() {
 
 	install -Dm644 "$builddir"/proprietary/vendor/firmware/google/edgetpu-rio.fw \
 		"$subpkgdir/usr/lib/firmware/google/edgetpu-rio.fw"
+}
+dsp() {
+	pkgdesc="Google Pixel 9 Pro Fold GXP DSP firmware"
+
+	install -Dm644 "$builddir"/proprietary/vendor/firmware/google/gxp-callisto.fw \
+		"$subpkgdir/usr/lib/firmware/google/gxp-callisto.fw"
+	local core
+	for core in 0 1 2; do
+		install -Dm644 "$builddir"/proprietary/vendor/firmware/gxp_callisto_fw_core$core \
+			"$subpkgdir/usr/lib/firmware/google/gxp_callisto_fw_core$core"
+	done
 }
 sha512sums="
 94cf04782c1364e183d6390edddcacd231215ca26f7d2ed0d3f7607098101207619ce33dc9d7281c292e2982f1313b74af691819a8f9d826fdb6248e285f3ee6  firmware-google-comet-295082c7ab0846362962da351dfdd0b19690ab33.tar.gz

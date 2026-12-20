@@ -2,7 +2,7 @@ maintainer="Trijal Saha <trijalsaha2012@gmail.com>"
 pkgname=device-google-caiman
 pkgdesc="Google Pixel 9 Pro"
 pkgver=1
-pkgrel=8
+pkgrel=9
 url="https://postmarketos.org"
 license="MIT"
 arch="aarch64"
@@ -31,6 +31,7 @@ depends="
 	firmware-google-caiman-haptics
 	firmware-google-caiman-mfc
 	firmware-google-caiman-tpu
+	firmware-google-caiman-dsp
 	linux-firmware-arm
 	linux-firmware-cirrus
 	soc-google
