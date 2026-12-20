@@ -2,7 +2,7 @@ maintainer="Trijal Saha <trijalsaha2012@gmail.com>"
 pkgname=device-google-tokay
 pkgdesc="Google Pixel 9"
 pkgver=1
-pkgrel=8
+pkgrel=9
 url="https://postmarketos.org"
 license="MIT"
 arch="aarch64"
@@ -31,6 +31,7 @@ depends="
 	firmware-google-tokay-haptics
 	firmware-google-tokay-mfc
 	firmware-google-tokay-tpu
+	firmware-google-tokay-dsp
 	linux-firmware-arm
 	linux-firmware-cirrus
 	soc-google
