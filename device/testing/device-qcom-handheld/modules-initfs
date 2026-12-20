@@ -17,6 +17,20 @@ qcom-pmi632-lcdb-regulator
 qcom-pm8150l-lcdb-regulator
 qcom_pmic_tcpm
 
+# usb booting
+qcom_q6v5_pas
+qrtr-smd
+qcom_pd_mapper
+ucsi_glink
+qcom_usb_vbus-regulator
+pci-pwrctrl-generic
+xhci-pci-renesas
+fsa4480
+fusb302
+bq256xx_charger
+pci-pwrctrl-generic
+xhci-pci-renesas
+
 # volume up
 gpio-keys
 
