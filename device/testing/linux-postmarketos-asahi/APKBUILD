@@ -1,6 +1,6 @@
 maintainer="Clayton Craft <clayton@craftyguy.net>"
 pkgname=linux-postmarketos-asahi
-pkgver=7.3.8_p1
+pkgver=7.3.9_p1
 pkgrel=0
 _rel=${pkgver#*_p}
 _kver=${pkgver%_p*}
@@ -53,7 +53,7 @@ makedepends="
 # Source
 _repository="linux"
 source="
-	$pkgname-$_asahiver.tar.gz::https://github.com/AsahiLinux/linux/archive/refs/tags/asahi-$_asahiver.tar.gz
+	$pkgname-$_asahiver.tar.gz::https://gitlab.freedesktop.org/asahi/linux/-/archive/asahi-$_asahiver/linux-asahi-$_asahiver.tar.gz
 	config-postmarketos-asahi.aarch64
 "
 builddir="$srcdir/linux-asahi-$_asahiver"
@@ -88,6 +88,6 @@ package() {
 }
 
 sha512sums="
-a4876f50568fa9fb47c13b8c67b4f9667bbc23f2416c4a23b5d5e547e814467d3e5a133310456146d7f85810d779d05ef452a214ac9dfe9b91609d06f59ba4ed  linux-postmarketos-asahi-7.3.8-1.tar.gz
-67052150b0444a433f8cad8dd0b93f7a22b10d68eba8ee525d19a9391d803d546826185300589d02b55995bdfbad2fcf58cebc2a17fd82e01e91470ed9a5b8e4  config-postmarketos-asahi.aarch64
+f4668489f282e897c73495f8d9c1f6a11663cb62ddf8a0399b6139bcfca2b0ccf182a1f3520598db48744a8391c7c13227fb715aba2348e0846eae2d7dc4a8a5  linux-postmarketos-asahi-7.3.9-1.tar.gz
+4dab46548f9c7013424b79bd8799bdddf648e9b647b4ecc26688f8ed7a9a4bfed178d9fd5bf1eca41f7a30493e9cdf2ceb3d65121da29519993434f8a8187b70  config-postmarketos-asahi.aarch64
 "
