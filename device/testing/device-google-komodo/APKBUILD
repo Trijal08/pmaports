@@ -2,7 +2,7 @@ maintainer="Trijal Saha <trijalsaha2012@gmail.com>"
 pkgname=device-google-komodo
 pkgdesc="Google Pixel 9 Pro XL"
 pkgver=1
-pkgrel=9
+pkgrel=10
 url="https://postmarketos.org"
 license="MIT"
 arch="aarch64"
@@ -75,6 +75,8 @@ source="
 	gmobile-cutout.conf
 	feedbackd-cirrus.rules
 	feedbackd-theme.json
+	libcamera-softisp.conf
+	libcamera-softisp.sh
 "
 
 build() {
@@ -94,6 +96,14 @@ package() {
 	# shell; the tuning that depends on a shell is in the subpackage below.
 	install -Dm644 "$srcdir"/feedbackd-cirrus.rules \
 		"$pkgdir"/usr/lib/udev/rules.d/72-feedbackd-cirrus.rules
+
+	# libcamera's software ISP on the CPU: PipeWire and WirePlumber (which
+	# hand cameras to apps) and the session get it from environment.d, shells
+	# from profile.d. Harmless without libcamera.
+	install -Dm644 "$srcdir"/libcamera-softisp.conf \
+		"$pkgdir"/usr/lib/environment.d/50-libcamera-softisp.conf
+	install -Dm644 "$srcdir"/libcamera-softisp.sh \
+		"$pkgdir"/etc/profile.d/libcamera-softisp.sh
 }
 
 # Audio, the way the PinePhone's device package carries it: only pulled in once
@@ -180,4 +190,6 @@ ff68c58b04ebbfeaa342d84c7b6d2b5df928561880f730eddc4cc90d944730005baa17da2bf90c82
 fb981df1eb1a296c03835e5afe0ddc22d44d92b8844135471d5d0d843c79b7a95e3c42a1967283a8365e095af5034213c99c9dfecb8b7a88bb56c26daaac797c  gmobile-cutout.conf
 0da8b49e2ea613a926ad372125df22d9658386abe8e5e5f3190567d7747b7e6ed87accfa1e58b8934ad04b823550445ba4bf7445c9e348c5590639eef390d412  feedbackd-cirrus.rules
 adf71621c8d09ddf49a2b405bebd7f7b24e3743aa2bbacef4d71da83e9cebb0e6f284b181fde8f3ff4f12d0c4ff20d4ccaf9dc34429ab7ac2097b13ab95e92c4  feedbackd-theme.json
+454a0c47027b80d99fb1c0cbf627e0cc690e4ff5ab92b65e17274f1d506155c85baa0653febbf6655c0348bf66a6b7c4915c21e93d5f6f3cf75fdeec233c5547  libcamera-softisp.conf
+5c027b66d2f32eb9b806a7753d26efaf6a812493fd8eccf0a3e9a10bb3cdc5b9e240b1de9149bce49f1605ad9fbbfe5ba41aaba14202fc2918f25d6c508f4a35  libcamera-softisp.sh
 "
