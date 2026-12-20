@@ -1,7 +1,12 @@
-diff -ruN a/src/libcamera/pipeline/simple/simple.cpp b/src/libcamera/pipeline/simple/simple.cpp
---- a/src/libcamera/pipeline/simple/simple.cpp	2026-11-08 09:30:58.276112115 -0500
-+++ b/src/libcamera/pipeline/simple/simple.cpp	2026-11-08 09:30:58.281696844 -0500
-@@ -266,6 +266,7 @@
+From: Marcus Ramberg <marcus@means.no>
+Subject: [PATCH] pipeline: simple: support the zumapro-ispfe capture driver
+
+The Tensor G4 camera front end exposes a raw Bayer capture node fed straight
+from the sensor; the software ISP does the rest.
+
+--- a/src/libcamera/pipeline/simple/simple.cpp
++++ b/src/libcamera/pipeline/simple/simple.cpp
+@@ -265,6 +265,7 @@ static const SimplePipelineInfo supportedDevices[] = {
  	{ "mxc-isi", {}, false },
  	{ "qcom-camss", {}, true },
  	{ "sun6i-csi", {}, false },
