@@ -3,9 +3,9 @@ maintainer="Robert Mader <robert.mader@collabora.com>"
 pkgname=libcamera
 _pkgver=0.8.0
 # komodo-becore-0.8: v0.8.0 with the Pixel 9 Pro hardware ISP (exynos-becore)
-_commit="b46ed707c9c2aa147aa0cc6101a462b5259f0643"
+_commit="b42de88772ccc94b103ce5ce48093dac946d7ad2"
 pkgver=9999$_pkgver
-pkgrel=6
+pkgrel=7
 pkgdesc="Linux camera framework"
 url="https://libcamera.org/"
 arch="all"
@@ -167,7 +167,7 @@ py3() {
 
 
 sha512sums="
-a48cf0d134b86ad15732611766865f31b7a0a8d366166e3cff6aa7188930b81df8e8cc0538ef73dbfc919d26a4aa9b5f880b5fc6d8308e2be991230565f56ef9  libcamera-b46ed707c9c2aa147aa0cc6101a462b5259f0643.tar.gz
+6471cd062b01f24345ab427118d9a7e85c876f2cc630150a5ed7755d38c3e448edce91ff8843459fadd9290be79446c13a4e89dbb812fc0d6ce2ab21a630a8e2  libcamera-b42de88772ccc94b103ce5ce48093dac946d7ad2.tar.gz
 e255545cdc1d3d0e68fd40c504d2c2a24ec9a89de9e26842e05cc6046cf79615be87b0b9f80a3637b1f130c0404ff5e0f7df5136334b05c1d4e24e3290738223  0001-libcamera-software_isp-Allow-limiting-output-sizes.patch
 7918e3e2eed6ea6413936c30c88b752ba7c2da568c75236b2f5740e311b7b16fc6b4cc21413f4751af252843d0b98ad45ca41033e65686a9e9cdfa8d05f467c2  0002-libcamera-Add-quad-Bayer-CFA-layout-support.patch
 22167a4eceb6d1b40b0b7c45fdf116c71684f5340de7f767535cb8e160ad9d2ae0f00cb3d461f73a344520a48a4641cf46226841d78bee06bfbfd2a91337f754  qcam.desktop
