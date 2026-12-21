@@ -12,7 +12,8 @@ configuration:
         # measured against the ultrawide (3.4 degrees). Sensitivities are
         # measured on one indoor scene, each lens at its longest exposure and
         # highest gain; the ultrawide's view held a lamp the others' did not,
-        # so they read a little low.
+        # so they read a little low. The wide is the primary lens: its view is
+        # what the camera calls 1x, as Android does.
         - lenses:
             - id: /base/soc@0/usi@108900c0/i2c@10890000/camera@1a
               focal_length: 1406.84
@@ -21,6 +22,7 @@ configuration:
               focal_length: 2852.81
               centre: [ 2044.85, 1537.71 ]
               sensitivity: 0.34
+              primary: true
             - id: /base/soc@0/usi@108800c0/i2c@10880000/camera@33
               focal_length: 12378.14
               centre: [ 2008.47, 763.2 ]
