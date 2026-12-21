@@ -2,7 +2,7 @@
 # Co-Maintainer: Bart Ribbers <bribbers@disroot.org>
 maintainer="Clayton Craft <clayton@craftyguy.net>"
 pkgname=postmarketos-base-ui
-pkgver=71
+pkgver=72
 pkgrel=0
 pkgdesc="Meta package for minimal postmarketOS UI base"
 url="https://postmarketos.org"
@@ -127,6 +127,7 @@ flatpath() {
 source="$(flatpath $_source644 $_source600 $_source755)"
 
 _pmb_select="postmarketos-base-ui-audio-backend postmarketos-base-ui-wifi"
+_pmb_default="postmarketos-base-ui-audio-backend-pipewire postmarketos-base-ui-wifi-wpa_supplicant"
 package() {
 	# wifi, audio and init backends are provided by a subpackage in this
 	# APKBUILD and it won't exist when this is evaluated at the top level.
@@ -304,19 +305,19 @@ audio() {
 }
 
 audio_pipewire() {
-	pkgdesc="Use pipewire as the audio backend. (but may not work with all devices)"
+	pkgdesc="Use pipewire as the audio backend."
 	depends="pipewire-alsa pipewire-pulse pipewire-spa-bluez pipewire-tools"
 	provides="postmarketos-base-ui-audio-backend=$pkgver-r$pkgrel"
-	provider_priority=90
+	provider_priority=100
 
 	amove usr/share/wireplumber/wireplumber.conf.d/50-bluetooth.conf
 }
 
 audio_pulseaudio() {
-	pkgdesc="Use pulseaudio as the audio backend."
+	pkgdesc="Use pulseaudio as the audio backend. (DEPRECATED)"
 	depends="alsa-plugins-pulse pulseaudio pulseaudio-alsa pulseaudio-utils !pipewire-pulse"
 	provides="postmarketos-base-ui-audio-backend=$pkgver-r$pkgrel"
-	provider_priority=100
+	provider_priority=90
 
 	amove etc/pulse/default.pa.d/postmarketos.pa
 }
