@@ -1,0 +1,65 @@
+From f3992df2ece9e9f15197b35cf272749dec811f92 Mon Sep 17 00:00:00 2001
+From: Trijal Saha <trijalsaha2012@gmail.com>
+Date: Sun, 20 Dec 2026 23:09:36 -0500
+Subject: [PATCH] converter: copy each row out before converting it
+
+Camera buffers are often uncached in the CPU's view: the device that
+writes them is not cache-coherent, so the kernel maps them
+write-combined. The semi-planar YUV loop reads them a byte at a time,
+which then costs a memory round trip per byte and runs a 1920x1440
+viewfinder at a few frames a second. Copy each row out with one wide
+memcpy first and convert from the cached copy.
+---
+ src/plasmacamera/converter.cpp | 27 ++++++++++++++++++++++-----
+ 1 file changed, 22 insertions(+), 5 deletions(-)
+
+diff --git a/src/plasmacamera/converter.cpp b/src/plasmacamera/converter.cpp
+index 1a25843..aeb62b5 100644
+--- a/src/plasmacamera/converter.cpp
++++ b/src/plasmacamera/converter.cpp
+@@ -8,7 +8,9 @@
+ #include "image.h"
+ #include "converter.h"
+ 
++#include <cstring>
+ #include <utility>
++#include <vector>
+ #include <QImage>
+ #include <libcamera/formats.h>
+ 
+@@ -349,12 +351,27 @@ void Converter::convertYUVSemiPlanar(const Image *srcImage, unsigned char *dst)
+ 	const unsigned char *src_c = srcImage->data(1).data();
+ 	int r, g, b;
+ 
++	/*
++	 * Camera buffers are often uncached in the CPU's view: the device that
++	 * writes them is not cache-coherent, so the kernel maps them
++	 * write-combined. Reading them a byte at a time, as the loop below
++	 * does, then costs a memory round trip per byte. Copy each row out with
++	 * one wide memcpy first and convert from the cached copy.
++	 */
++	std::vector<unsigned char> line_y(stride_);
++	std::vector<unsigned char> line_c(c_stride);
++	unsigned int line_c_row = ~0U;
++
+ 	for (unsigned int y = 0; y < height_; y++) {
+-		const unsigned char *src_y = src + y * stride_;
+-		const unsigned char *src_cb = src_c + (y / vertSubSample_) *
+-					      c_stride + cb_pos;
+-		const unsigned char *src_cr = src_c + (y / vertSubSample_) *
+-					      c_stride + cr_pos;
++		std::memcpy(line_y.data(), src + y * stride_, stride_);
++		if (y / vertSubSample_ != line_c_row) {
++			line_c_row = y / vertSubSample_;
++			std::memcpy(line_c.data(), src_c + line_c_row * c_stride, c_stride);
++		}
++
++		const unsigned char *src_y = line_y.data();
++		const unsigned char *src_cb = line_c.data() + cb_pos;
++		const unsigned char *src_cr = line_c.data() + cr_pos;
+ 
+ 		for (unsigned int x = 0; x < width_; x += 2) {
+ 			yuv_to_rgb(*src_y, *src_cb, *src_cr, &r, &g, &b);
+-- 
+2.56.1
+
