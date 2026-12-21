@@ -1,0 +1,1022 @@
+From a2dd1d5784308c6b8272c461cd441b6b24af4197 Mon Sep 17 00:00:00 2001
+From: Trijal Saha <trijalsaha2012@gmail.com>
+Date: Mon, 21 Dec 2026 15:23:59 -0500
+Subject: [PATCH 4/5] Record from the camera's frames as they come
+
+Recording converted every frame to RGB on the CPU, upscaled the
+viewfinder stream to the recording size, and sent the newest frame to
+the recorder from a timer at the recording rate, so frames were encoded
+twice or not at all, and a recording could not keep up at 4K.
+
+- Frames the camera delivers in NV12 or NV21 go to the viewfinder and
+  the recorder as they are, packed into buffers that are reused rather
+  than allocated for every frame. Only still captures are converted.
+- In video mode the camera streams at the recording resolution with the
+  video recording role, so the recorder encodes what the camera gives.
+- Each frame is recorded once, at the time the sensor captured it.
+- Frames the recorder is not ready for, as while its encoder starts, are
+  held for it, up to half a second's worth, and sent in order; stopping
+  waits for them.
+- The rotation and mirroring go into the frame format, which is what the
+  encoder writes into the file; the frame's own only reach the display.
+- A finished request goes back to the camera straight away, rather than
+  one at a time from a 60 Hz timer.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/CMakeLists.txt                    |   1 +
+ src/contents/ui/camera/CameraPage.qml |   1 +
+ src/plasmacamera.cpp                  |   8 ++
+ src/plasmacamera.h                    |   5 +-
+ src/plasmacamera/cameraframe.cpp      | 160 ++++++++++++++++++++++++++
+ src/plasmacamera/cameraframe.h        |  71 ++++++++++++
+ src/plasmacamera/worker.cpp           | 138 ++++++++++++++--------
+ src/plasmacamera/worker.h             |  31 +++--
+ src/plasmacameramanager.cpp           | 159 +++++++++++++++----------
+ src/plasmacameramanager.h             |  26 ++++-
+ 10 files changed, 476 insertions(+), 124 deletions(-)
+ create mode 100644 src/plasmacamera/cameraframe.cpp
+ create mode 100644 src/plasmacamera/cameraframe.h
+
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index 0c676f7..ed971b0 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -8,6 +8,7 @@ set(plasma-camera_SRCS
+     main.cpp
+     plasmacamera.cpp
+     plasmacameramanager.cpp
++    plasmacamera/cameraframe.cpp
+     plasmacamera/converter.cpp
+     plasmacamera/image.cpp
+     plasmacamera/path.cpp
+diff --git a/src/contents/ui/camera/CameraPage.qml b/src/contents/ui/camera/CameraPage.qml
+index 311d6c0..e01c15e 100644
+--- a/src/contents/ui/camera/CameraPage.qml
++++ b/src/contents/ui/camera/CameraPage.qml
+@@ -38,6 +38,7 @@ Kirigami.Page {
+         id: captureSession
+         plasmaCamera: root.camera
+         videoSink: viewfinder.videoSink
++        videoMode: root.captureMode === CameraPage.CaptureMode.Video
+ 
+         recorder: MediaRecorder {}
+         onErrorOccurred: {
+diff --git a/src/plasmacamera.cpp b/src/plasmacamera.cpp
+index f19d172..53fab24 100644
+--- a/src/plasmacamera.cpp
++++ b/src/plasmacamera.cpp
+@@ -31,6 +31,9 @@ PlasmaCamera::PlasmaCamera(QObject *parent) : QObject(parent)
+         QMetaObject::invokeMethod(this, "handleCameraRemoved", Qt::QueuedConnection, Q_ARG(std::shared_ptr<libcamera::Camera>, camera));
+     });
+ 
++    // frames cross from the worker thread
++    qRegisterMetaType<CameraFrame>();
++
+     // initialize camera worker thread
+     m_cameraWorker = new Worker();
+     m_cameraThread = new QThread();
+@@ -635,3 +638,8 @@ bool PlasmaCamera::acquire()
+ 
+     return true;
+ }
++
++void PlasmaCamera::setStreamSize(const QSize &size)
++{
++    QMetaObject::invokeMethod(m_cameraWorker, "setStreamSize", Qt::QueuedConnection, Q_ARG(QSize, size));
++}
+diff --git a/src/plasmacamera.h b/src/plasmacamera.h
+index 86af1af..76900a3 100644
+--- a/src/plasmacamera.h
++++ b/src/plasmacamera.h
+@@ -5,6 +5,7 @@
+ 
+ #include <plasmacamera/settings.h>
+ 
++#include "plasmacamera/cameraframe.h"
+ #include "plasmacamera/worker.h"
+ 
+ 
+@@ -180,7 +181,7 @@ Q_SIGNALS:
+      * While it would make the most sense to switch the libcamera config to StillCapture
+      * for higher quality capture it requires restarting the camera which is simply too slow
+      */
+-    void viewFinderFrame(const QImage &frame); // connect to this to get new frames
++    void viewFinderFrame(const CameraFrame &frame); // connect to this to get new frames
+     void stillCaptureFrames(const QQueue<QImage> &frames); // connect to this to get captures
+ 
+     // Focus
+@@ -194,6 +195,8 @@ public Q_SLOTS:
+     // Camera state
+     void setCameraDevice(const QString &cameraDeviceId);
+     void setCameraFormat(const QCameraFormat &cameraFormat);
++    // Stream at this size for video recording; an invalid size returns to the viewfinder default
++    void setStreamSize(const QSize &size);
+ 
+     // Focus
+     void setAfWindow(const QSize &afWindow);
+diff --git a/src/plasmacamera/cameraframe.cpp b/src/plasmacamera/cameraframe.cpp
+new file mode 100644
+index 0000000..7a88c95
+--- /dev/null
++++ b/src/plasmacamera/cameraframe.cpp
+@@ -0,0 +1,160 @@
++// SPDX-FileCopyrightText: 2026 Trijal Saha <trijalsaha2012@gmail.com>
++// SPDX-License-Identifier: GPL-3.0-or-later
++
++#include "cameraframe.h"
++
++#include <QAbstractVideoBuffer>
++
++namespace
++{
++// Free buffers kept beyond the frames in flight
++constexpr qsizetype MaxFreeBuffers = 4;
++}
++
++QByteArray CameraFramePool::take(qsizetype size)
++{
++    {
++        const QMutexLocker lock(&m_mutex);
++        while (!m_free.isEmpty()) {
++            QByteArray pixels = m_free.takeLast();
++            if (pixels.size() == size) {
++                return pixels;
++            }
++        }
++    }
++    return QByteArray(size, Qt::Uninitialized);
++}
++
++void CameraFramePool::give(QByteArray pixels)
++{
++    const QMutexLocker lock(&m_mutex);
++    if (m_free.size() < MaxFreeBuffers) {
++        m_free.append(std::move(pixels));
++    }
++}
++
++struct CameraFrameData {
++    ~CameraFrameData()
++    {
++        if (const std::shared_ptr<CameraFramePool> owner = pool.lock()) {
++            owner->give(std::move(pixels));
++        }
++    }
++
++    QImage image; // set for frames the camera delivered in an RGB format
++    QByteArray pixels; // otherwise the planes, at their offsets
++    std::weak_ptr<CameraFramePool> pool;
++    QVideoFrameFormat format;
++    int planeCount = 0;
++    int bytesPerLine[4] = {};
++    int planeOffset[4] = {};
++    int planeSize[4] = {};
++};
++
++namespace
++{
++// A read-only view of a CameraFrame's planes, holding the frame alive as long as a QVideoFrame does
++class CameraFrameBuffer : public QAbstractVideoBuffer
++{
++public:
++    CameraFrameBuffer(std::shared_ptr<const CameraFrameData> data, const QVideoFrameFormat &format)
++        : m_data(std::move(data))
++        , m_format(format)
++    {
++    }
++
++    MapData map(QVideoFrame::MapMode mode) override
++    {
++        MapData map;
++        if (mode & QVideoFrame::WriteOnly) {
++            return map; // shared by every QVideoFrame made from the frame
++        }
++        if (!m_data->image.isNull()) {
++            map.planeCount = 1;
++            map.bytesPerLine[0] = static_cast<int>(m_data->image.bytesPerLine());
++            map.data[0] = const_cast<uchar *>(m_data->image.constBits());
++            map.dataSize[0] = static_cast<int>(m_data->image.sizeInBytes());
++            return map;
++        }
++        map.planeCount = m_data->planeCount;
++        for (int i = 0; i < m_data->planeCount; ++i) {
++            map.bytesPerLine[i] = m_data->bytesPerLine[i];
++            map.data[i] = reinterpret_cast<uchar *>(const_cast<char *>(m_data->pixels.constData())) + m_data->planeOffset[i];
++            map.dataSize[i] = m_data->planeSize[i];
++        }
++        return map;
++    }
++
++    QVideoFrameFormat format() const override
++    {
++        return m_format;
++    }
++
++private:
++    std::shared_ptr<const CameraFrameData> m_data;
++    QVideoFrameFormat m_format;
++};
++}
++
++CameraFrame::CameraFrame(const QImage &image)
++{
++    auto data = std::make_shared<CameraFrameData>();
++    // An image format the video frame formats have: converting copies, so only odd formats pay
++    QImage::Format format = image.format();
++    if (QVideoFrameFormat::pixelFormatFromImageFormat(format) == QVideoFrameFormat::Format_Invalid) {
++        format = QImage::Format_RGBA8888;
++    }
++    data->image = image.convertToFormat(format);
++    data->format = QVideoFrameFormat(data->image.size(), QVideoFrameFormat::pixelFormatFromImageFormat(format));
++    d = std::move(data);
++}
++
++CameraFrame::CameraFrame(QByteArray pixels, const QVideoFrameFormat &format, int planeCount, const int bytesPerLine[],
++                         const int planeOffset[], const int planeSize[], const std::shared_ptr<CameraFramePool> &pool)
++{
++    auto data = std::make_shared<CameraFrameData>();
++    data->pixels = std::move(pixels);
++    data->pool = pool;
++    data->format = format;
++    data->planeCount = qBound(0, planeCount, 4);
++    for (int i = 0; i < data->planeCount; ++i) {
++        data->bytesPerLine[i] = bytesPerLine[i];
++        data->planeOffset[i] = planeOffset[i];
++        data->planeSize[i] = planeSize[i];
++    }
++    d = std::move(data);
++}
++
++bool CameraFrame::isNull() const
++{
++    return !d || (d->image.isNull() && d->pixels.isEmpty());
++}
++
++QVideoFrame CameraFrame::toVideoFrame() const
++{
++    if (!d) {
++        return {};
++    }
++    return QVideoFrame(std::make_unique<CameraFrameBuffer>(d, d->format));
++}
++
++QVideoFrame CameraFrame::toVideoFrame(QtVideo::Rotation rotation, bool mirrored) const
++{
++    if (!d) {
++        return {};
++    }
++    QVideoFrameFormat format = d->format;
++    format.setRotation(rotation);
++    format.setMirrored(mirrored);
++    return QVideoFrame(std::make_unique<CameraFrameBuffer>(d, format));
++}
++
++qint64 CameraFrame::timestamp() const
++{
++    return m_timestamp;
++}
++
++void CameraFrame::setTimestamp(qint64 timestamp)
++{
++    m_timestamp = timestamp;
++}
+diff --git a/src/plasmacamera/cameraframe.h b/src/plasmacamera/cameraframe.h
+new file mode 100644
+index 0000000..a62b374
+--- /dev/null
++++ b/src/plasmacamera/cameraframe.h
+@@ -0,0 +1,71 @@
++// SPDX-FileCopyrightText: 2026 Trijal Saha <trijalsaha2012@gmail.com>
++// SPDX-License-Identifier: GPL-3.0-or-later
++
++#pragma once
++
++#include <QByteArray>
++#include <QImage>
++#include <QList>
++#include <QMetaType>
++#include <QMutex>
++#include <QVideoFrame>
++#include <QVideoFrameFormat>
++
++#include <memory>
++
++struct CameraFrameData;
++
++/*
++ * Recycles the pixel buffers of CameraFrames once nothing holds the frames anymore. A frame-sized
++ * buffer fresh from the allocator is new memory the kernel must fault in page by page, which
++ * takes longer than filling it at 4K.
++ */
++class CameraFramePool
++{
++public:
++    QByteArray take(qsizetype size);
++    void give(QByteArray pixels);
++
++private:
++    QMutex m_mutex;
++    QList<QByteArray> m_free;
++};
++
++/*
++ * One camera frame, shared by the viewfinder and the recorder.
++ *
++ * QVideoFrame is explicitly shared: its timestamps live in the shared data, so two uses of one
++ * QVideoFrame cannot carry different times. toVideoFrame() makes a QVideoFrame of its own on
++ * every call, over the same pixels, so the recorder can stamp each frame it sends without a copy.
++ *
++ * YUV frames are kept as they come from the camera, so the viewfinder converts them to RGB on the
++ * GPU and the recorder hands them to the encoder as they are.
++ */
++class CameraFrame
++{
++public:
++    CameraFrame() = default;
++    explicit CameraFrame(const QImage &image);
++
++    // The pixels go back to the pool, if there is one and it still exists, with the last copy of the frame
++    CameraFrame(QByteArray pixels, const QVideoFrameFormat &format, int planeCount, const int bytesPerLine[],
++                const int planeOffset[], const int planeSize[], const std::shared_ptr<CameraFramePool> &pool = {});
++
++    bool isNull() const;
++    QVideoFrame toVideoFrame() const;
++    /*
++     * A frame whose format carries the transformation: what an encoder reads, where
++     * QVideoFrame::setRotation() only reaches the display.
++     */
++    QVideoFrame toVideoFrame(QtVideo::Rotation rotation, bool mirrored) const;
++
++    // When the sensor captured the frame, in microseconds on the camera's clock; -1 if unknown
++    qint64 timestamp() const;
++    void setTimestamp(qint64 timestamp);
++
++private:
++    std::shared_ptr<const CameraFrameData> d;
++    qint64 m_timestamp = -1;
++};
++
++Q_DECLARE_METATYPE(CameraFrame)
+diff --git a/src/plasmacamera/worker.cpp b/src/plasmacamera/worker.cpp
+index db11662..2dddccf 100644
+--- a/src/plasmacamera/worker.cpp
++++ b/src/plasmacamera/worker.cpp
+@@ -3,6 +3,8 @@
+ 
+ #include "worker.h"
+ 
++#include <cstring>
++
+ static const QMap<libcamera::PixelFormat, QImage::Format> NATIVE_FORMATS{
+     {libcamera::formats::ABGR8888, QImage::Format_RGBX8888},
+     {libcamera::formats::XBGR8888, QImage::Format_RGBX8888},
+@@ -20,10 +22,6 @@ Worker::~Worker() = default;
+ void Worker::init()
+ {
+     // start init after we have moved to the other thread
+-    m_framePollTimer = new QTimer(this);
+-    m_framePollTimer->setInterval(1000 / 60); // manually set 60 fps
+-    connect(m_framePollTimer, &QTimer::timeout, this, &Worker::requestNextFrame);
+-
+     setState(State::Ready);
+ }
+ 
+@@ -145,30 +143,14 @@ void Worker::unsetError()
+     m_errorString.clear();
+ }
+ 
+-void Worker::requestNextFrame()
++void Worker::requeueRequest(libcamera::Request *request)
+ {
+     if (!m_camera) {
+         return;
+     }
+ 
+-    libcamera::Request *request;
+-    {
+-        // Grab free request from m_freeQueue, if there are any available
+-        const QMutexLocker lock(&m_freeMutex);
+-        if (m_freeQueue.isEmpty()) {
+-            return;
+-        }
+-
+-        request = m_freeQueue.dequeue();
+-    }
+-
+-    // Clear request for usage
+     request->reuse(libcamera::Request::ReuseBuffers);
+-
+-    // Load our settings onto the camera request's controls
+     m_settings.set(request->controls());
+-
+-    // Queue request in camera for frame
+     m_camera->queueRequest(request);
+ }
+ 
+@@ -213,8 +195,7 @@ void Worker::processRequestDataAndEmit()
+         }
+     }
+ 
+-    // Emit view finder frame, m_image is moved for performance
+-    Q_EMIT viewFinderFrame(std::move(m_image));
++    Q_EMIT viewFinderFrame(m_frame);
+ }
+ 
+ void Worker::processRequestData()
+@@ -230,29 +211,54 @@ void Worker::processRequestData()
+     }
+ 
+     if (!request->buffers().count(m_stream)) {
+-        // Return request to the free queue for new requests
+-        const QMutexLocker lock(&m_freeMutex);
+-        m_freeQueue.enqueue(request);
++        requeueRequest(request);
+         return;
+     }
+ 
+     libcamera::FrameBuffer *buffer = request->buffers().at(m_stream);
+     Image *image = m_mappedBuffers[buffer].get();
+ 
+-    // Load frame into m_image
++    // Load frame into m_frame, and into m_image where an RGB image is needed
+     size_t size = buffer->metadata().planes()[0].bytesused;
+-    if (getNativeFormats().contains(m_format)) {
+-        m_image =
+-            QImage(image->data(0).data(), m_size.width(), m_size.height(), static_cast<qsizetype>(size) / m_size.height(), NATIVE_FORMATS[m_format]).copy();
++    if (m_passthrough) {
++        // Copy the planes out a row at a time: the camera's buffers may be uncached for the CPU, and
++        // one wide copy per row is the fast way to read them. The copy is packed to the frame width.
++        const int width = m_size.width();
++        const int height = m_size.height();
++        const int chromaHeight = (height + 1) / 2;
++        const uint8_t *luma = image->data(0).data();
++        const uint8_t *chroma = image->numPlanes() > 1 ? image->data(1).data() : luma + static_cast<size_t>(m_stride) * height;
++        QByteArray pixels = m_framePool->take(static_cast<qsizetype>(width) * (height + chromaHeight));
++        char *out = pixels.data();
++
++        for (int y = 0; y < height; ++y) {
++            std::memcpy(out + static_cast<size_t>(y) * width, luma + static_cast<size_t>(y) * m_stride, width);
++        }
++        out += static_cast<size_t>(width) * height;
++        for (int y = 0; y < chromaHeight; ++y) {
++            std::memcpy(out + static_cast<size_t>(y) * width, chroma + static_cast<size_t>(y) * m_stride, width);
++        }
++
++        const int bytesPerLine[] = {width, width};
++        const int planeOffset[] = {0, width * height};
++        const int planeSize[] = {width * height, width * chromaHeight};
++        m_frame = CameraFrame(std::move(pixels), m_frameFormat, 2, bytesPerLine, planeOffset, planeSize, m_framePool);
++
++        if (m_mode == CaptureMode::StillImage) {
++            m_converter.convert(image, size, &m_image);
++        }
+     } else {
+-        m_converter.convert(image, size, &m_image);
++        if (getNativeFormats().contains(m_format)) {
++            m_image = QImage(image->data(0).data(), m_size.width(), m_size.height(), static_cast<qsizetype>(size) / m_size.height(), NATIVE_FORMATS[m_format])
++                          .copy();
++        } else {
++            m_converter.convert(image, size, &m_image);
++        }
++        m_frame = CameraFrame(m_image);
+     }
++    m_frame.setTimestamp(static_cast<qint64>(buffer->metadata().timestamp / 1000));
+ 
+-    {
+-        // Return request to the free queue to be used for new requests
+-        const QMutexLocker lock(&m_freeMutex);
+-        m_freeQueue.enqueue(request);
+-    }
++    requeueRequest(request);
+ }
+ 
+ void Worker::startViewFinder()
+@@ -270,7 +276,15 @@ void Worker::startViewFinder()
+      * the Viewfinder config because it appears that the higher resource usage of StillCapture
+      * makes app more unstable (it could also be related to the demands of restarting the camera)
+      */
+-    m_config = m_camera->generateConfiguration({libcamera::StreamRole::Viewfinder});
++    if (m_streamSize.isValid()) {
++        // Video mode: a stream at the recording size, so nothing is scaled before encoding
++        m_config = m_camera->generateConfiguration({libcamera::StreamRole::VideoRecording});
++        if (m_config && !m_config->empty()) {
++            m_config->at(0).size = libcamera::Size(m_streamSize.width(), m_streamSize.height());
++        }
++    } else {
++        m_config = m_camera->generateConfiguration({libcamera::StreamRole::Viewfinder});
++    }
+ 
+     configure();
+ 
+@@ -291,14 +305,11 @@ void Worker::startViewFinder()
+         }
+     }
+ 
+-    // Start polling for frames
+-    m_framePollTimer->start();
+ }
+ 
+-void Worker::stopViewFinder()
++void Worker::stopViewFinder(bool release)
+ {
+     qDebug() << "stop view finder";
+-    m_framePollTimer->stop();
+ 
+     if (m_camera) {
+         // All pending requests are cancelled
+@@ -320,15 +331,11 @@ void Worker::stopViewFinder()
+     if (m_allocator) {
+         m_allocator->free(m_stream);
+         delete m_allocator;
++        m_allocator = nullptr;
+     }
+ 
+     m_mappedBuffers.clear();
+ 
+-    {
+-        const QMutexLocker lock(&m_freeMutex);
+-        m_freeQueue.clear();
+-    }
+-
+     /*
+      * A CaptureEvent may have been posted before we stopped the camera,
+      * but not processed yet. Clear the queue of done buffers to avoid
+@@ -339,6 +346,10 @@ void Worker::stopViewFinder()
+         m_doneQueue.clear();
+     }
+ 
++    if (!release) {
++        return;
++    }
++
+     if (m_camera) {
+         int ret = m_camera->release();
+         if (ret < 0) {
+@@ -517,6 +528,25 @@ const QList<libcamera::PixelFormat>& Worker::getNativeFormats()
+ int Worker::setFormat(const QSize &size, const libcamera::PixelFormat &format, const libcamera::ColorSpace &colorSpace, const unsigned int stride)
+ {
+     m_image = QImage();
++    m_frame = CameraFrame();
++    m_stride = stride;
++    m_passthrough = format == libcamera::formats::NV12 || format == libcamera::formats::NV21;
++    if (m_passthrough) {
++        m_frameFormat = QVideoFrameFormat(size, format == libcamera::formats::NV12 ? QVideoFrameFormat::Format_NV12 : QVideoFrameFormat::Format_NV21);
++        switch (colorSpace.ycbcrEncoding) {
++        case libcamera::ColorSpace::YcbcrEncoding::Rec709:
++            m_frameFormat.setColorSpace(QVideoFrameFormat::ColorSpace_BT709);
++            break;
++        case libcamera::ColorSpace::YcbcrEncoding::Rec2020:
++            m_frameFormat.setColorSpace(QVideoFrameFormat::ColorSpace_BT2020);
++            break;
++        default:
++            m_frameFormat.setColorSpace(QVideoFrameFormat::ColorSpace_BT601);
++            break;
++        }
++        m_frameFormat.setColorRange(colorSpace.range == libcamera::ColorSpace::Range::Full ? QVideoFrameFormat::ColorRange_Full
++                                                                                            : QVideoFrameFormat::ColorRange_Video);
++    }
+     if (!getNativeFormats().contains(format)) {
+         if (const int ret = m_converter.configure(format, size, stride, colorSpace); ret < 0) {
+             return ret;
+@@ -580,3 +610,19 @@ int Worker::createRequests()
+ 
+     return 0;
+ }
++
++void Worker::setStreamSize(const QSize &size)
++{
++    if (size == m_streamSize) {
++        return;
++    }
++    m_streamSize = size;
++
++    // Restart the stream with the new configuration, keeping the camera acquired
++    if (m_state == State::Running && m_camera) {
++        setMode(CaptureMode::None);
++        stopViewFinder(false);
++        startViewFinder();
++        setMode(CaptureMode::ViewFinder);
++    }
++}
+diff --git a/src/plasmacamera/worker.h b/src/plasmacamera/worker.h
+index f2e92c7..9cbc5f3 100644
+--- a/src/plasmacamera/worker.h
++++ b/src/plasmacamera/worker.h
+@@ -16,6 +16,7 @@
+ #include <libcamera/libcamera.h>
+ #include <libcamera/framebuffer.h>
+ 
++#include "cameraframe.h"
+ #include "converter.h"
+ #include "image.h"
+ #include "settings.h"
+@@ -49,7 +50,7 @@ Q_SIGNALS:
+     // TODO: https://stackoverflow.com/questions/8455887/stack-object-qt-signal-and-parameter-as-reference
+     //		- might not work properly for QQueue unless copy constructor is done recursively
+     //		- it looks like slots with queued connection might work really nicely?
+-    void viewFinderFrame(const QImage &frame); // connect to this to get new frames
++    void viewFinderFrame(const CameraFrame &frame); // connect to this to get new frames
+     void stillCaptureFrames(const QQueue<QImage> &frames); // connect to this to get captures
+ 
+ public Q_SLOTS:
+@@ -70,6 +71,11 @@ public Q_SLOTS:
+     void capture();
+ 
+     void setSettings(const Settings &settings);
++    /*!
++     * Stream at this size, with the video recording role, instead of the viewfinder default.
++     * An invalid size returns to the viewfinder default. Restarts a running stream.
++     */
++    void setStreamSize(const QSize &size);
+ 
+ private Q_SLOTS:
+     void setError(int libcameraError);
+@@ -77,7 +83,8 @@ private Q_SLOTS:
+     void unsetError();
+ 
+     // Photo capture
+-    void requestNextFrame(); // triggered by timer, queues a frame request to libcamera
++    // Gives a request whose frame is processed back to the camera, with the current settings
++    void requeueRequest(libcamera::Request *request);
+     void processRequestDataAndEmit(); // triggered when libcamera processes the current data into a QImage and emits
+ 
+ private:
+@@ -99,7 +106,11 @@ private:
+     };
+ 
+     void startViewFinder();
+-    void stopViewFinder();
++    /*!
++     * Stop streaming. \a release also gives up the camera, which is acquired by PlasmaCamera; keep it
++     * to restart the same camera with another configuration.
++     */
++    void stopViewFinder(bool release = true);
+ 
+     void setState(State state);
+     void setMode(CaptureMode mode);
+@@ -125,8 +136,6 @@ private:
+     bool m_error = false;
+     QString m_errorString;
+ 
+-    // viewfinder
+-    QTimer *m_framePollTimer = nullptr;
+ 
+     State m_state = State::None;
+     CaptureMode m_mode = CaptureMode::None;
+@@ -136,6 +145,14 @@ private:
+     std::unique_ptr<libcamera::CameraConfiguration> m_config;
+ 
+     QSize m_size;
++    QSize m_streamSize;
++    unsigned int m_stride = 0;
++    // NV12 and NV21 frames go out as they are, for the viewfinder to convert on the GPU and the
++    // recorder to encode directly; m_image is then only made while capturing a still
++    bool m_passthrough = false;
++    QVideoFrameFormat m_frameFormat;
++    CameraFrame m_frame;
++    std::shared_ptr<CameraFramePool> m_framePool = std::make_shared<CameraFramePool>();
+     QImage m_image;
+     Converter m_converter;
+     libcamera::PixelFormat m_format;
+@@ -152,13 +169,9 @@ private:
+     // Queue of finished requests with data, waiting for processing
+     QQueue<libcamera::Request *> m_doneQueue;
+ 
+-    // Queue of finished requests that have been processed, and can be reused for new requests
+-    QQueue<libcamera::Request *> m_freeQueue;
+-
+     // We require mutexes because the libcamera process lives on a different thread.
+     // We also we don't want to clog up the libcamera thread with the processing.
+     QMutex m_doneMutex;
+-    QMutex m_freeMutex;
+ 
+     Settings m_settings;
+ };
+diff --git a/src/plasmacameramanager.cpp b/src/plasmacameramanager.cpp
+index c2ab362..82106a3 100644
+--- a/src/plasmacameramanager.cpp
++++ b/src/plasmacameramanager.cpp
+@@ -27,7 +27,7 @@ PlasmaCameraManager::PlasmaCameraManager(QObject *parent)
+ 
+     // m_session links m_videoInput and m_audioInput to m_recorder
+     m_session.setVideoFrameInput(&m_videoInput);
+-    connect(&m_videoFrameTimer, &QTimer::timeout, this, &PlasmaCameraManager::processVideoFrame);
++    connect(&m_videoInput, &QVideoFrameInput::readyToSendVideoFrame, this, &PlasmaCameraManager::sendPendingVideoFrames);
+     connect(&m_orientationSensor, &QOrientationSensor::readingChanged, this, &PlasmaCameraManager::updateFromOrientationSensor);
+ 
+     m_orientationSensor.start();
+@@ -169,7 +169,9 @@ void PlasmaCameraManager::startRecordingVideo()
+     }
+ 
+     m_droppedFrames = false; // reset
+-    m_frameRecordingCount = 0; // reset frame count for correct timestamps
++    m_recordingStartTime = -1; // the next frame starts the video
++    m_pendingVideoFrames.clear();
++    m_stopRecordingPending = false;
+ 
+     // Set the correct rotation metadata prior to recording
+     QMediaMetaData metaData;
+@@ -185,10 +187,10 @@ void PlasmaCameraManager::stopRecordingVideo()
+     if (!m_recorder) {
+         return;
+     }
+-    m_recorder->stop();
++    // Frames captured before the stop are still held while the encoder catches up: send those first
++    m_stopRecordingPending = true;
+     setIsSavingVideo(true);
+-
+-    m_videoFrameTimer.stop();
++    sendPendingVideoFrames();
+ }
+ 
+ int PlasmaCameraManager::captureImage()
+@@ -269,6 +271,7 @@ void PlasmaCameraManager::setPlasmaCamera(PlasmaCamera *plasmaCamera)
+             connect(plasmaCamera, &PlasmaCamera::settingsChanged, this, &PlasmaCameraManager::setSettings);
+             connect(plasmaCamera, &PlasmaCamera::viewFinderFrame, this, &PlasmaCameraManager::processViewfinderFrame);
+             connect(plasmaCamera, &PlasmaCamera::stillCaptureFrames, this, &PlasmaCameraManager::processCaptureImage);
++            updateStreamSize();
+         }
+ 
+         Q_EMIT plasmaCameraChanged();
+@@ -299,12 +302,6 @@ void PlasmaCameraManager::setRecorder(QMediaRecorder *recorder)
+ 
+     m_session.setRecorder(recorder);
+     connect(m_recorder, &QMediaRecorder::recorderStateChanged, this, [this]() {
+-        if (m_recorder->recorderState() == QMediaRecorder::RecordingState) {
+-            m_videoFrameTimer.start();
+-        } else {
+-            m_videoFrameTimer.stop();
+-        }
+-
+         // Once the recorder changes to any state, it no longer is saving video
+         // - Saving video happens in the gap between calling m_recorder->stop() and stopping state
+         setIsSavingVideo(false);
+@@ -364,34 +361,13 @@ void PlasmaCameraManager::updateRecorderSettings()
+         break;
+     }
+ 
+-    // Set the resolution
+-    switch (m_videoResolution) {
+-    case ResolutionAuto:
+-        m_recorder->setVideoResolution(QSize());
+-        break;
+-    case Resolution540p:
+-        m_recorder->setVideoResolution(QSize(960, 540));
+-        break;
+-    case Resolution720p:
+-        m_recorder->setVideoResolution(QSize(1280, 720));
+-        break;
+-    case Resolution1080p:
+-        m_recorder->setVideoResolution(QSize(1920, 1080));
+-        break;
+-    case Resolution1440p:
+-        m_recorder->setVideoResolution(QSize(2560, 1440));
+-        break;
+-    case Resolution2160p:
+-        m_recorder->setVideoResolution(QSize(3840, 2160));
+-        break;
+-    }
++    // Record frames at the size they come in: in video mode the camera streams at the chosen
++    // resolution (see updateStreamSize()), so nothing is scaled before encoding
++    m_recorder->setVideoResolution(QSize());
+ 
+     // Set the frame rate (let recorder decide)
+     // m_recorder->setVideoFrameRate(m_videoRecordingFps);
+     m_recorder->setVideoFrameRate(0);
+-
+-    // Set frame timer polling rate
+-    m_videoFrameTimer.setInterval(static_cast<int>(1000.0f / m_videoRecordingFps));
+ }
+ 
+ void PlasmaCameraManager::setAudioInput(QAudioInput *audioInput)
+@@ -447,6 +423,50 @@ void PlasmaCameraManager::setVideoResolution(Resolution resolution)
+ 
+     // TODO: persist video resolution, but it needs to be per-camera
+     updateRecorderSettings();
++    updateStreamSize();
++}
++
++bool PlasmaCameraManager::videoMode() const
++{
++    return m_videoMode;
++}
++
++void PlasmaCameraManager::setVideoMode(bool videoMode)
++{
++    if (m_videoMode == videoMode) {
++        return;
++    }
++    m_videoMode = videoMode;
++    Q_EMIT videoModeChanged();
++    updateStreamSize();
++}
++
++QSize PlasmaCameraManager::streamSize() const
++{
++    if (!m_videoMode) {
++        return {};
++    }
++    switch (m_videoResolution) {
++    case Resolution540p:
++        return {960, 540};
++    case Resolution720p:
++        return {1280, 720};
++    case Resolution1440p:
++        return {2560, 1440};
++    case Resolution2160p:
++        return {3840, 2160};
++    case ResolutionAuto:
++    case Resolution1080p:
++        break;
++    }
++    return {1920, 1080};
++}
++
++void PlasmaCameraManager::updateStreamSize()
++{
++    if (m_plasmaCamera) {
++        m_plasmaCamera->setStreamSize(streamSize());
++    }
+ }
+ 
+ void PlasmaCameraManager::setVideoCodec(VideoCodec codec)
+@@ -496,14 +516,15 @@ void PlasmaCameraManager::setIsSavingVideo(bool isSavingVideo)
+     Q_EMIT isRecordingVideoChanged();
+ }
+ 
+-void PlasmaCameraManager::processViewfinderFrame(const QImage &image)
++void PlasmaCameraManager::processViewfinderFrame(const CameraFrame &cameraFrame)
+ {
+-    if (image.isNull()) {
++    if (cameraFrame.isNull()) {
+         return;
+     }
+ 
+-    m_currentFrame = image;
+-    QVideoFrame frame = QVideoFrame(image);
++    m_currentFrame = cameraFrame;
++
++    QVideoFrame frame = cameraFrame.toVideoFrame();
+ 
+     // Do software rotation
+     // From testing, most drivers don't seem to implement hardware orientation correctly (CameraConfiguration::orientation),
+@@ -530,7 +551,10 @@ void PlasmaCameraManager::processViewfinderFrame(const QImage &image)
+ 
+     // Set as video frame for video recording
+     m_videoFrame = std::move(frame);
+-    m_frameRecorded = false;
++
++    if (m_recorder && m_recorder->recorderState() == QMediaRecorder::RecordingState && !m_stopRecordingPending) {
++        processVideoFrame(cameraFrame);
++    }
+ }
+ 
+ void PlasmaCameraManager::processCaptureImage(const QQueue<QImage> &frames)
+@@ -616,38 +640,49 @@ void PlasmaCameraManager::writeExifData(const QString &fileName)
+     }
+ }
+ 
+-void PlasmaCameraManager::processVideoFrame()
++void PlasmaCameraManager::processVideoFrame(const CameraFrame &cameraFrame)
+ {
+-    // Set the time in the video that the frame should show up.
+-    // This allows for frames to be dropped without impacting video speed.
+-    // TODO: This causes severe frame corruption on devices that drop frames, how do we make it smoother?
+-    int frameLengthMicroseconds = qRound(1000.0 * 1000.0 / m_videoRecordingFps);
+-
+-    // No camera frame yet: an invalid frame would end the recording
+-    if (m_currentFrame.isNull()) {
++    // Each camera frame is recorded once, at the time the sensor captured it, so the video plays
++    // at the rate the camera ran at and nothing is encoded twice
++    const qint64 timestamp = cameraFrame.timestamp();
++    if (timestamp < 0 || timestamp == m_lastFrameTime) {
+         return;
+     }
++    if (m_recordingStartTime < 0) {
++        m_recordingStartTime = timestamp;
++    }
++    m_lastFrameTime = timestamp;
+ 
+-    // A frame of its own for each send: QVideoFrame is explicitly shared, so setting the times on
+-    // m_videoFrame would also change a copy of it still queued in the encoder, and two sends of
+-    // one camera frame would reach the encoder with the same timestamp.
+-    QVideoFrame frame(m_currentFrame);
+-    frame.setRotation(m_videoFrame.rotation());
+-    frame.setMirrored(m_videoFrame.mirrored());
+-    frame.setStartTime(m_frameRecordingCount * frameLengthMicroseconds);
+-    frame.setEndTime((m_frameRecordingCount + 1) * frameLengthMicroseconds - 1);
++    // The encoder takes the orientation from the format of the first frame
++    QVideoFrame frame = cameraFrame.toVideoFrame(m_videoFrame.rotation(), m_videoFrame.mirrored());
++    frame.setStartTime(timestamp - m_recordingStartTime);
+ 
+-    // Attempt to send frame
+-    bool success = m_videoInput.sendVideoFrame(frame);
+-    if (success) {
+-        m_frameRecorded = true;
+-    } else {
++    // The encoder takes a moment to start, longer than the recorder queues frames for at high
++    // rates and sizes: hold the frames it is not ready for rather than dropping them, and give up
++    // the oldest only when they span more than this
++    constexpr qint64 maxPendingSpanUs = 500000;
++    m_pendingVideoFrames.enqueue(std::move(frame));
++    sendPendingVideoFrames();
++    while (!m_pendingVideoFrames.isEmpty() && m_pendingVideoFrames.last().startTime() - m_pendingVideoFrames.head().startTime() > maxPendingSpanUs) {
++        m_pendingVideoFrames.dequeue();
+         if (!m_droppedFrames) {
+             Q_EMIT framesDropped();
+             m_droppedFrames = true;
+         }
+     }
+-    m_frameRecordingCount++;
++}
++
++void PlasmaCameraManager::sendPendingVideoFrames()
++{
++    while (!m_pendingVideoFrames.isEmpty() && m_videoInput.sendVideoFrame(m_pendingVideoFrames.head())) {
++        m_pendingVideoFrames.dequeue();
++    }
++    if (m_stopRecordingPending && m_pendingVideoFrames.isEmpty()) {
++        m_stopRecordingPending = false;
++        if (m_recorder) {
++            m_recorder->stop();
++        }
++    }
+ }
+ 
+ void PlasmaCameraManager::updateFromOrientationSensor()
+diff --git a/src/plasmacameramanager.h b/src/plasmacameramanager.h
+index e9775f2..57cc21a 100644
+--- a/src/plasmacameramanager.h
++++ b/src/plasmacameramanager.h
+@@ -43,6 +43,8 @@ class PlasmaCameraManager : public QObject
+     Q_PROPERTY(QAudioInput *audioInput READ audioInput WRITE setAudioInput NOTIFY audioInputChanged)
+     Q_PROPERTY(float videoRecordingFps READ videoRecordingFps WRITE setVideoRecordingFps NOTIFY videoRecordingFpsChanged)
+     Q_PROPERTY(Resolution videoResolution READ videoResolution WRITE setVideoResolution NOTIFY videoResolutionChanged)
++    // Whether the camera is in video mode: the camera then streams at the recording resolution
++    Q_PROPERTY(bool videoMode READ videoMode WRITE setVideoMode NOTIFY videoModeChanged)
+     Q_PROPERTY(VideoCodec videoCodec READ videoCodec WRITE setVideoCodec NOTIFY videoCodecChanged)
+ 
+     Q_PROPERTY(bool isRecordingVideo READ isRecordingVideo NOTIFY isRecordingVideoChanged)
+@@ -168,6 +170,7 @@ Q_SIGNALS:
+     void audioInputChanged();
+     void videoRecordingFpsChanged(float fps);
+     void videoResolutionChanged();
++    void videoModeChanged();
+     void videoCodecChanged();
+     void imageSaved(int id, const QString &fileName);
+ 
+@@ -200,6 +203,8 @@ public Q_SLOTS:
+     void setAudioInput(QAudioInput *audioInput);
+     void setVideoRecordingFps(float fps);
+     void setVideoResolution(Resolution resolution);
++    bool videoMode() const;
++    void setVideoMode(bool videoMode);
+     void setVideoCodec(VideoCodec codec);
+ 
+ private Q_SLOTS:
+@@ -212,9 +217,14 @@ private Q_SLOTS:
+     void setSettings(const Settings &settings);
+ 
+     // image processing
+-    void processViewfinderFrame(const QImage &image);
++    void processViewfinderFrame(const CameraFrame &frame);
++    // The stream size the camera should use: the recording resolution in video mode, or invalid
++    QSize streamSize() const;
++    void updateStreamSize();
+     void processCaptureImage(const QQueue<QImage> &frames);
+-    void processVideoFrame();
++    void processVideoFrame(const CameraFrame &frame);
++    // Sends the frames the recorder was not ready for, in order, as far as it takes them now
++    void sendPendingVideoFrames();
+     void updateFromOrientationSensor();
+ 
+     void setIsSavingVideo(bool isSavingVideo);
+@@ -260,16 +270,20 @@ private:
+     // preview and video recording
+     PlasmaCamera *m_plasmaCamera = nullptr;
+ 
+-    QImage m_currentFrame;
++    CameraFrame m_currentFrame;
++    bool m_videoMode = false;
+     QVideoFrame m_videoFrame;
+     QVideoSink *m_videoSink = nullptr;
+-    int m_frameRecordingCount = 0;
+-    bool m_frameRecorded = false;
++    qint64 m_recordingStartTime = -1; // timestamp of the first frame recorded
++    qint64 m_lastFrameTime = -1;
+ 
+     QMediaCaptureSession m_session;
+-    QTimer m_videoFrameTimer;
+     QMediaFormat m_format;
+     QVideoFrameInput m_videoInput;
++    // Frames the recorder was not ready for: while its encoder starts, or when it falls behind
++    QQueue<QVideoFrame> m_pendingVideoFrames;
++    // Recording was asked to stop: it does once the frames held for it are sent
++    bool m_stopRecordingPending = false;
+     QMediaRecorder *m_recorder = nullptr;
+     QAudioInput *m_audioInput = nullptr;
+     float m_videoRecordingFps = 24.0f;
+-- 
+2.56.1
+

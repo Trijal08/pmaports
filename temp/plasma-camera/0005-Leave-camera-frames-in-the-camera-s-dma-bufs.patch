@@ -1,0 +1,277 @@
+From cb22bd4c87b229b1453c78ffd835bc210e186922 Mon Sep 17 00:00:00 2001
+From: Trijal Saha <trijalsaha2012@gmail.com>
+Date: Mon, 21 Dec 2026 15:23:59 -0500
+Subject: [PATCH 5/5] Leave camera frames in the camera's dma-bufs
+
+Copying a 4K frame out of the camera's buffer, which the CPU reads
+uncached, took longer than a frame lasts.
+
+Where Qt Multimedia can take frames in dma-bufs, NV12 and NV21 frames
+stay in the camera's buffers: the viewfinder imports them into the GPU
+and the recorder hands them to an encoder that reads them itself. A
+buffer goes back to the camera once nothing uses its frame; frames still
+in use when the stream stops do not give theirs back. The camera gets
+more buffers, 8 for the viewfinder and 16 for video, since frames now
+hold theirs while they are shown and encoded. Still captures are still
+converted from the mapped buffer.
+
+Qt Multimedia does not make its dma-buf video buffer public yet, so this
+uses its private API where it is found.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/CMakeLists.txt               |  8 +++++
+ src/plasmacamera/cameraframe.cpp | 61 +++++++++++++++++++++++++++++++-
+ src/plasmacamera/cameraframe.h   | 13 +++++++
+ src/plasmacamera/worker.cpp      | 40 +++++++++++++++++++++
+ src/plasmacamera/worker.h        |  6 ++++
+ 5 files changed, 127 insertions(+), 1 deletion(-)
+
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index ed971b0..817fff2 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -35,6 +35,14 @@ target_link_libraries(
+         LibExiv2::LibExiv2
+ )
+ 
++# Camera frames in dma-bufs go to the GPU and the encoder without a copy, through Qt Multimedia's
++# dma-buf video buffer, which Qt does not make public yet
++find_package(Qt6 COMPONENTS MultimediaPrivate)
++if(TARGET Qt6::MultimediaPrivate)
++    target_link_libraries(plasma-camera Qt6::MultimediaPrivate)
++    target_compile_definitions(plasma-camera PRIVATE PLASMACAMERA_DMABUF)
++endif()
++
+ find_package(PkgConfig)
+ pkg_check_modules(LIBCAMERA REQUIRED IMPORTED_TARGET libcamera)
+ include_directories(${CMAKE_SOURCE_DIR} ${LIBCAMERA_INCLUDE_DIRS})
+diff --git a/src/plasmacamera/cameraframe.cpp b/src/plasmacamera/cameraframe.cpp
+index 7a88c95..c17566e 100644
+--- a/src/plasmacamera/cameraframe.cpp
++++ b/src/plasmacamera/cameraframe.cpp
+@@ -5,6 +5,12 @@
+ 
+ #include <QAbstractVideoBuffer>
+ 
++#ifdef PLASMACAMERA_DMABUF
++#include <QtMultimedia/private/qdmabufvideobuffer_p.h>
++#include <QtMultimedia/private/qmultimedia_drm_support_p.h>
++#include <QtMultimedia/private/qvideoframe_p.h>
++#endif
++
+ namespace
+ {
+ // Free buffers kept beyond the frames in flight
+@@ -42,6 +48,8 @@ struct CameraFrameData {
+     }
+ 
+     QImage image; // set for frames the camera delivered in an RGB format
++    QList<CameraFrame::DmaBufPlane> dmaBufPlanes; // set for frames left in the camera's dma-bufs
++    std::shared_ptr<void> keepAlive;
+     QByteArray pixels; // otherwise the planes, at their offsets
+     std::weak_ptr<CameraFramePool> pool;
+     QVideoFrameFormat format;
+@@ -125,16 +133,62 @@ CameraFrame::CameraFrame(QByteArray pixels, const QVideoFrameFormat &format, int
+     d = std::move(data);
+ }
+ 
++CameraFrame::CameraFrame(const QVideoFrameFormat &format, QList<DmaBufPlane> planes, std::shared_ptr<void> keepAlive)
++{
++    auto data = std::make_shared<CameraFrameData>();
++    data->format = format;
++    data->dmaBufPlanes = std::move(planes);
++    data->keepAlive = std::move(keepAlive);
++    d = std::move(data);
++}
++
++bool CameraFrame::supportsDmaBuf()
++{
++#ifdef PLASMACAMERA_DMABUF
++    return true;
++#else
++    return false;
++#endif
++}
++
+ bool CameraFrame::isNull() const
+ {
+-    return !d || (d->image.isNull() && d->pixels.isEmpty());
++    return !d || (d->image.isNull() && d->pixels.isEmpty() && d->dmaBufPlanes.isEmpty());
+ }
+ 
++#ifdef PLASMACAMERA_DMABUF
++static QVideoFrame dmaBufVideoFrame(const CameraFrameData &data, const QVideoFrameFormat &format)
++{
++    using namespace QtMultimediaPrivate;
++
++    const QSpan<const DRMFormat> drmFormats = dmaBufFourccFromPixelFormat(format.pixelFormat());
++    if (drmFormats.size() != data.dmaBufPlanes.size()) {
++        return {};
++    }
++    QVarLengthArray<QtMultimediaPrivate::DmaBufPlane, 4> planes;
++    for (qsizetype i = 0; i < data.dmaBufPlanes.size(); ++i) {
++        QtMultimediaPrivate::DmaBufPlane plane;
++        plane.fd = data.dmaBufPlanes[i].fd;
++        plane.offset = data.dmaBufPlanes[i].offset;
++        plane.pitch = data.dmaBufPlanes[i].pitch;
++        plane.drmFormat = drmFormats[i];
++        planes.append(plane);
++    }
++    return QVideoFramePrivate::createFrame(std::make_unique<QDmaBufVideoBuffer>(format.pixelFormat(), format.frameSize(), planes, data.keepAlive),
++                                           format);
++}
++#endif
++
+ QVideoFrame CameraFrame::toVideoFrame() const
+ {
+     if (!d) {
+         return {};
+     }
++#ifdef PLASMACAMERA_DMABUF
++    if (!d->dmaBufPlanes.isEmpty()) {
++        return dmaBufVideoFrame(*d, d->format);
++    }
++#endif
+     return QVideoFrame(std::make_unique<CameraFrameBuffer>(d, d->format));
+ }
+ 
+@@ -146,6 +200,11 @@ QVideoFrame CameraFrame::toVideoFrame(QtVideo::Rotation rotation, bool mirrored)
+     QVideoFrameFormat format = d->format;
+     format.setRotation(rotation);
+     format.setMirrored(mirrored);
++#ifdef PLASMACAMERA_DMABUF
++    if (!d->dmaBufPlanes.isEmpty()) {
++        return dmaBufVideoFrame(*d, format);
++    }
++#endif
+     return QVideoFrame(std::make_unique<CameraFrameBuffer>(d, format));
+ }
+ 
+diff --git a/src/plasmacamera/cameraframe.h b/src/plasmacamera/cameraframe.h
+index a62b374..df4f9f2 100644
+--- a/src/plasmacamera/cameraframe.h
++++ b/src/plasmacamera/cameraframe.h
+@@ -47,6 +47,19 @@ public:
+     CameraFrame() = default;
+     explicit CameraFrame(const QImage &image);
+ 
++    // A plane of a frame in a dma-buf
++    struct DmaBufPlane {
++        int fd = -1;
++        quint32 offset = 0;
++        quint32 pitch = 0;
++    };
++    /*
++     * A frame left in the camera's dma-bufs: the GPU and the encoder take it from there. keepAlive
++     * is released when nothing uses the frame anymore, so the camera can have its buffer back.
++     * Only where supportsDmaBuf().
++     */
++    CameraFrame(const QVideoFrameFormat &format, QList<DmaBufPlane> planes, std::shared_ptr<void> keepAlive);
++    static bool supportsDmaBuf();
+     // The pixels go back to the pool, if there is one and it still exists, with the last copy of the frame
+     CameraFrame(QByteArray pixels, const QVideoFrameFormat &format, int planeCount, const int bytesPerLine[],
+                 const int planeOffset[], const int planeSize[], const std::shared_ptr<CameraFramePool> &pool = {});
+diff --git a/src/plasmacamera/worker.cpp b/src/plasmacamera/worker.cpp
+index 2dddccf..83622a6 100644
+--- a/src/plasmacamera/worker.cpp
++++ b/src/plasmacamera/worker.cpp
+@@ -3,6 +3,8 @@
+ 
+ #include "worker.h"
+ 
++#include <QPointer>
++
+ #include <cstring>
+ 
+ static const QMap<libcamera::PixelFormat, QImage::Format> NATIVE_FORMATS{
+@@ -220,6 +222,35 @@ void Worker::processRequestData()
+ 
+     // Load frame into m_frame, and into m_image where an RGB image is needed
+     size_t size = buffer->metadata().planes()[0].bytesused;
++    if (m_passthrough && m_zeroCopy) {
++        // Leave the frame in the camera's buffer, which goes back to the camera when nothing
++        // uses the frame anymore
++        const auto &planes = buffer->planes();
++        const quint32 chromaOffset =
++            planes.size() > 1 ? planes[1].offset : planes[0].offset + m_stride * static_cast<quint32>(m_size.height());
++        const QList<CameraFrame::DmaBufPlane> dmaBufPlanes = {
++            {planes[0].fd.get(), planes[0].offset, m_stride},
++            {planes.size() > 1 ? planes[1].fd.get() : planes[0].fd.get(), chromaOffset, m_stride},
++        };
++        std::shared_ptr<void> keepAlive(nullptr, [worker = QPointer<Worker>(this), token = std::weak_ptr<int>(m_streamToken), request](void *) {
++            QMetaObject::invokeMethod(
++                worker,
++                [worker, token, request]() {
++                    if (worker && !token.expired()) {
++                        worker->requeueRequest(request);
++                    }
++                },
++                Qt::QueuedConnection);
++        });
++        m_frame = CameraFrame(m_frameFormat, dmaBufPlanes, std::move(keepAlive));
++
++        if (m_mode == CaptureMode::StillImage) {
++            m_converter.convert(image, size, &m_image);
++        }
++        m_frame.setTimestamp(static_cast<qint64>(buffer->metadata().timestamp / 1000));
++        return;
++    }
++
+     if (m_passthrough) {
+         // Copy the planes out a row at a time: the camera's buffers may be uncached for the CPU, and
+         // one wide copy per row is the fast way to read them. The copy is packed to the frame width.
+@@ -305,11 +336,13 @@ void Worker::startViewFinder()
+         }
+     }
+ 
++    m_streamToken = std::make_shared<int>();
+ }
+ 
+ void Worker::stopViewFinder(bool release)
+ {
+     qDebug() << "stop view finder";
++    m_streamToken.reset();
+ 
+     if (m_camera) {
+         // All pending requests are cancelled
+@@ -483,6 +516,12 @@ void Worker::configure()
+     qDebug() << "Viewfinder configuration is: " << streamConfig.toString();
+ 
+     // Validate config
++    // Frames left in the camera's buffers keep them while the viewfinder and the recorder use them:
++    // have enough that the camera always has some to fill
++    if (CameraFrame::supportsDmaBuf()) {
++        streamConfig.bufferCount = std::max(streamConfig.bufferCount, m_streamSize.isValid() ? 16U : 8U);
++    }
++
+     const libcamera::CameraConfiguration::Status validation = m_config->validate();
+     if (validation == libcamera::CameraConfiguration::Adjusted) {
+         qInfo() << "Adjusted viewfinder configuration is: " << streamConfig.toString();
+@@ -531,6 +570,7 @@ int Worker::setFormat(const QSize &size, const libcamera::PixelFormat &format, c
+     m_frame = CameraFrame();
+     m_stride = stride;
+     m_passthrough = format == libcamera::formats::NV12 || format == libcamera::formats::NV21;
++    m_zeroCopy = m_passthrough && CameraFrame::supportsDmaBuf();
+     if (m_passthrough) {
+         m_frameFormat = QVideoFrameFormat(size, format == libcamera::formats::NV12 ? QVideoFrameFormat::Format_NV12 : QVideoFrameFormat::Format_NV21);
+         switch (colorSpace.ycbcrEncoding) {
+diff --git a/src/plasmacamera/worker.h b/src/plasmacamera/worker.h
+index 9cbc5f3..ee3c35b 100644
+--- a/src/plasmacamera/worker.h
++++ b/src/plasmacamera/worker.h
+@@ -173,5 +173,11 @@ private:
+     // We also we don't want to clog up the libcamera thread with the processing.
+     QMutex m_doneMutex;
+ 
++    // Exists while the requests do: a frame still in use when the stream stops must not
++    // give its request back
++    std::shared_ptr<int> m_streamToken;
++    // NV12 and NV21 frames stay in the camera's dma-bufs, for the GPU and the encoder to read
++    bool m_zeroCopy = false;
++
+     Settings m_settings;
+ };
+-- 
+2.56.1
+
