@@ -1,5 +1,4 @@
 # Co-Maintainer: Aster Boese <asterboese@mailbox.org>
-# Co-Maintainer: Clayton Craft <clayton@craftyguy.net>
 maintainer="Oliver Smith <ollieparanoid@postmarketos.org>"
 pkgname=postmarketos-mkinitfs
 pkgver=2.12.2
