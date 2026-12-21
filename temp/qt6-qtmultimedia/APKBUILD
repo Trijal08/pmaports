@@ -7,14 +7,14 @@ maintainer="Bart Ribbers <bribbers@disroot.org>"
 pkgname=qt6-qtmultimedia
 _pkgver=6.12.1
 pkgver=9999$_pkgver
-pkgrel=0
+pkgrel=1
 pkgdesc="Classes for audio, video, radio and camera functionality"
 url="https://qt.io/"
 arch="all"
 license="LGPL-2.1-only AND LGPL-3.0-only AND GPL-3.0-only AND Qt-GPL-exception-1.0"
-depends_dev="
-	$pkgname-ffmpeg=$pkgver-r$pkgrel
-	$pkgname-gstreamer=$pkgver-r$pkgrel
+# What -dev pulls in from elsewhere; the build needs it, but not this
+# package's own plugins, which a fork's version does not exist of yet
+_depends_dev_ext="
 	alsa-lib-dev
 	ffmpeg-dev
 	gst-plugins-bad-dev
@@ -28,7 +28,12 @@ depends_dev="
 	qt6-qtshadertools-dev
 	qt6-qtsvg-dev
 	"
-makedepends="$depends_dev
+depends_dev="
+	$pkgname-ffmpeg=$pkgver-r$pkgrel
+	$pkgname-gstreamer=$pkgver-r$pkgrel
+	$_depends_dev_ext
+	"
+makedepends="$_depends_dev_ext
 	cmake
 	perl
 	samurai
