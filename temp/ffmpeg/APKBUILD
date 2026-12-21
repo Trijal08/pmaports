@@ -6,8 +6,8 @@
 maintainer="Achill Gilgenast <achill@achill.org>"
 pkgname=ffmpeg
 pkgver=9.1_git20261221
-_commit="3c79db93c0be55bf72aab92b1206d61e881ad7e8"
-pkgrel=1
+_commit="59f9e849e391f5033d29a84861e7d1813a2d6b7b"
+pkgrel=2
 pkgdesc="Complete and free Internet live audio and video broadcasting solution for Linux/Unix"
 url="https://ffmpeg.org/"
 arch="all"
@@ -402,7 +402,7 @@ ffplay() {
 }
 
 sha512sums="
-c55bc1317da69792682a441ffb979485d4b6de63e34137bef3da6db1f2967e1648cfdd2dfb021a83f54a58bdb1556b76f415877140752707ec257b477631e4f9  ffmpeg-3c79db93c0be55bf72aab92b1206d61e881ad7e8.tar.gz
+8c229835bea8d2994f549fd48d2eaf77c20babfaf60a9d38ec45197c1093e8bbf1183641fdfe095e66ee4e7121e57055fce0b1dd5abf7ecada1aa6ddabc1aeac  ffmpeg-59f9e849e391f5033d29a84861e7d1813a2d6b7b.tar.gz
 0c2284bc053c92478ce6e3665e03273cb93926534c6f927eb60e060c7770c68dca12724853adbcac03c4a58df81f2de938d54e82f43c7e789d345bed872ffc69  add-av_stream_get_first_dts-for-chromium.patch
 790b3ea796855f0572531eec8bb436f8ae2b894e29ea7fa2bf7fcddbbc1a58da5c403b366bc116729b92da54ca6d74c82df3bb71c5069e41ae8540a38f7151ae  posix-ioctl.patch
 "
