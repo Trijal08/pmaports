@@ -7,7 +7,7 @@ maintainer="Bart Ribbers <bribbers@disroot.org>"
 pkgname=qt6-qtmultimedia
 _pkgver=6.12.1
 pkgver=9999$_pkgver
-pkgrel=1
+pkgrel=2
 pkgdesc="Classes for audio, video, radio and camera functionality"
 url="https://qt.io/"
 arch="all"
@@ -33,19 +33,20 @@ depends_dev="
 	$pkgname-gstreamer=$pkgver-r$pkgrel
 	$_depends_dev_ext
 	"
+# qt6-qtdeclarative-dev here rather than only in the case below: pmbootstrap
+# installs build dependencies without evaluating it, and without QtQml the
+# QtMultimedia QML module is not built at all
 makedepends="$_depends_dev_ext
 	cmake
 	perl
+	qt6-qtdeclarative-dev
+	qt6-qtdeclarative-private-dev
 	samurai
 	"
 case "$CARCH" in
 	armhf) ;;
 	*)
 		depends_dev="$depends_dev qt6-qtdeclarative-dev"
-		makedepends="$makedepends
-			qt6-qtdeclarative-dev
-			qt6-qtdeclarative-private-dev
-			"
 		;;
 esac
 subpackages="
