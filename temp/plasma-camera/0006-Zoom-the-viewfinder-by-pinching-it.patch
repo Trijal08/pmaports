@@ -1,27 +1,30 @@
-From 705718697b36c5f61325b34f54b3971067ef15b0 Mon Sep 17 00:00:00 2001
+From 7de9ec1ad32468e1c8d192c9fea4d7d95ec87309 Mon Sep 17 00:00:00 2001
 From: Trijal Saha <trijalsaha2012@gmail.com>
 Date: Mon, 21 Dec 2026 15:37:09 -0500
 Subject: [PATCH] Zoom the viewfinder by pinching it
 
 The camera's ScalerCrop was never set: there was no zoom.
 
-Where the camera takes ScalerCrop, offer a zoom from the whole image down
-to the smallest crop it takes, pinched on the viewfinder or turned with a
-mouse wheel, and send each request the crop centred on the image at that
-zoom. A button shows the zoom while it is above 1x and returns to 1x.
-Each camera starts at 1x.
+Where the camera takes ScalerCrop, offer a zoom over everything it takes,
+pinched on the viewfinder or turned with a mouse wheel, and send each
+request the crop centred on the image at that zoom. 1x is the camera's
+default crop: where that is narrower than all the camera sees -- a camera
+zooming across several lenses, whose default is its main one's -- the zoom
+goes below 1x, as a phone's ultrawide is 0.5x. Each camera opens at the
+widest it sees. A button shows the zoom while it is not 1x and returns
+to it.
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
- src/contents/ui/camera/Viewfinder.qml | 33 ++++++++++++++++
- src/plasmacamera.cpp                  | 22 +++++++++++
- src/plasmacamera.h                    |  7 ++++
- src/plasmacamera/settings.cpp         | 55 +++++++++++++++++++++++++--
- src/plasmacamera/settings.h           | 17 +++++----
- 5 files changed, 124 insertions(+), 10 deletions(-)
+ src/contents/ui/camera/Viewfinder.qml | 33 ++++++++++++
+ src/plasmacamera.cpp                  | 27 ++++++++++
+ src/plasmacamera.h                    |  9 ++++
+ src/plasmacamera/settings.cpp         | 72 +++++++++++++++++++++++++--
+ src/plasmacamera/settings.h           | 19 ++++---
+ 5 files changed, 150 insertions(+), 10 deletions(-)
 
 diff --git a/src/contents/ui/camera/Viewfinder.qml b/src/contents/ui/camera/Viewfinder.qml
-index 405c20e..7fb6c35 100644
+index 405c20e..68b65c2 100644
 --- a/src/contents/ui/camera/Viewfinder.qml
 +++ b/src/contents/ui/camera/Viewfinder.qml
 @@ -35,4 +35,37 @@ Rectangle {
@@ -31,7 +34,7 @@ index 405c20e..7fb6c35 100644
 +
 +    // Digital zoom: pinch, or the wheel where there is one
 +    function zoomTo(zoom: real): void {
-+        root.camera.zoom = Math.max(1, Math.min(root.camera.maximumZoom, zoom));
++        root.camera.zoom = Math.max(root.camera.minimumZoom, Math.min(root.camera.maximumZoom, zoom));
 +    }
 +
 +    PinchHandler {
@@ -57,17 +60,17 @@ index 405c20e..7fb6c35 100644
 +        anchors.bottom: parent.bottom
 +        anchors.bottomMargin: root.bottomMargin + Kirigami.Units.largeSpacing
 +
-+        visible: root.camera.zoomAvailable && root.camera.zoom > 1.05
++        visible: root.camera.zoomAvailable && Math.abs(root.camera.zoom - 1) > 0.05
 +        text: i18nc("@action:button Zoom factor; tap to return to 1x", "%1×", root.camera.zoom.toFixed(1))
 +        onClicked: root.camera.zoom = 1
 +    }
  }
 \ No newline at end of file
 diff --git a/src/plasmacamera.cpp b/src/plasmacamera.cpp
-index 53fab24..80ceb3c 100644
+index 53fab24..8d45684 100644
 --- a/src/plasmacamera.cpp
 +++ b/src/plasmacamera.cpp
-@@ -205,6 +205,21 @@ int PlasmaCamera::exposureTime() const
+@@ -205,6 +205,26 @@ int PlasmaCamera::exposureTime() const
      return m_settings.getExposureTime();
  }
  
@@ -81,6 +84,11 @@ index 53fab24..80ceb3c 100644
 +    return m_settings.getZoom();
 +}
 +
++float PlasmaCamera::minimumZoom() const
++{
++    return m_settings.minZoom();
++}
++
 +float PlasmaCamera::maximumZoom() const
 +{
 +    return m_settings.maxZoom();
@@ -89,7 +97,7 @@ index 53fab24..80ceb3c 100644
  bool PlasmaCamera::exposureValueAvailable() const
  {
      return m_settings.canSetExposureValue();
-@@ -370,6 +385,13 @@ void PlasmaCamera::resetExposureTime()
+@@ -370,6 +390,13 @@ void PlasmaCamera::resetExposureTime()
      Q_EMIT settingsChanged(m_settings);
  }
  
@@ -104,30 +112,32 @@ index 53fab24..80ceb3c 100644
  {
      if (m_settings.canSetExposureValue() && m_settings.trySetExposureValue(exposureValue)) {
 diff --git a/src/plasmacamera.h b/src/plasmacamera.h
-index 76900a3..cf59118 100644
+index 76900a3..4293d83 100644
 --- a/src/plasmacamera.h
 +++ b/src/plasmacamera.h
-@@ -62,6 +62,9 @@ class PlasmaCamera : public QObject
+@@ -62,6 +62,10 @@ class PlasmaCamera : public QObject
      // Brightness
      // Q_PROPERTY(int iso READ iso WRITE setIso RESET resetIso NOTIFY settingsChanged)
      // Q_PROPERTY(int exposureTime READ exposureTime WRITE setExposureTime RESET resetExposureTime NOTIFY settingsChanged)
 +    Q_PROPERTY(bool zoomAvailable READ zoomAvailable NOTIFY settingsChanged)
 +    Q_PROPERTY(float zoom READ zoom WRITE setZoom NOTIFY settingsChanged)
++    Q_PROPERTY(float minimumZoom READ minimumZoom NOTIFY settingsChanged)
 +    Q_PROPERTY(float maximumZoom READ maximumZoom NOTIFY settingsChanged)
      Q_PROPERTY(bool exposureValueAvailable READ exposureValueAvailable NOTIFY settingsChanged)
      Q_PROPERTY(float exposureValue READ exposureValue WRITE setExposureValue RESET resetExposureValue NOTIFY settingsChanged)
  
-@@ -149,6 +152,9 @@ public:
+@@ -149,6 +153,10 @@ public:
      // Brightness
      int iso() const;
      int exposureTime() const;
 +    bool zoomAvailable() const;
 +    float zoom() const;
++    float minimumZoom() const;
 +    float maximumZoom() const;
      bool exposureValueAvailable() const;
      float exposureValue() const;
  
-@@ -205,6 +211,7 @@ public Q_SLOTS:
+@@ -205,6 +213,7 @@ public Q_SLOTS:
      // Brightness
      void setIso(int iso);
      void setExposureTime(int exposureTime);
@@ -136,7 +146,7 @@ index 76900a3..cf59118 100644
      void resetIso();
      void resetExposureTime();
 diff --git a/src/plasmacamera/settings.cpp b/src/plasmacamera/settings.cpp
-index 5cdb68e..2aa4720 100644
+index 5cdb68e..a8971a7 100644
 --- a/src/plasmacamera/settings.cpp
 +++ b/src/plasmacamera/settings.cpp
 @@ -4,6 +4,8 @@
@@ -148,31 +158,42 @@ index 5cdb68e..2aa4720 100644
  Settings::Settings() {}
  
  Settings::~Settings() {}
-@@ -11,6 +13,8 @@ Settings::~Settings() {}
+@@ -11,6 +13,9 @@ Settings::~Settings() {}
  void Settings::load(const libcamera::ControlInfoMap &infoMap)
  {
      reset();
 +    m_zoomAvailable = false;
++    m_minZoom = 1.0f;
 +    m_maxZoom = 1.0f;
  
      qDebug() << "Loading settings:";
      for (const auto &[controlId, controlInfo] : infoMap) {
-@@ -27,6 +31,14 @@ void Settings::load(const libcamera::ControlInfoMap &infoMap)
+@@ -27,6 +32,24 @@ void Settings::load(const libcamera::ControlInfoMap &infoMap)
              m_aeEnable = m_aeEnableDefault;
              break;
  
 +        case libcamera::controls::SCALER_CROP: {
++            // 1x is the camera's default crop: on a camera that zooms across
++            // several lenses, the main one's view, with a wider lens below it
 +            const auto full = controlInfo.max().get<libcamera::Rectangle>();
 +            const auto smallest = controlInfo.min().get<libcamera::Rectangle>();
++            auto reference = controlInfo.def().isNone() ? full : controlInfo.def().get<libcamera::Rectangle>();
++            if (reference.width == 0 || reference.width > full.width) {
++                reference = full;
++            }
 +            m_zoomAvailable = full.width > 0 && smallest.width > 0;
-+            m_maxZoom = m_zoomAvailable ? std::max(1.0f, static_cast<float>(full.width) / smallest.width) : 1.0f;
++            if (m_zoomAvailable) {
++                m_minZoom = static_cast<float>(reference.width) / full.width;
++                m_maxZoom = std::max(m_minZoom, static_cast<float>(reference.width) / smallest.width);
++                m_zoom = m_minZoom;
++            }
 +            break;
 +        }
 +
          // TODO: this value doesn't seem to be set by any camera tested, should we drop it?
          case libcamera::controls::EXPOSURE_VALUE:
              m_manualExposureValueAvailable = true;
-@@ -91,9 +103,6 @@ void Settings::load(const libcamera::ControlInfoMap &infoMap)
+@@ -91,9 +114,6 @@ void Settings::load(const libcamera::ControlInfoMap &infoMap)
              break;
  
          case libcamera::controls::HDR_MODE:
@@ -182,7 +203,7 @@ index 5cdb68e..2aa4720 100644
              break;
  
          default:
-@@ -117,11 +126,51 @@ void Settings::set(libcamera::ControlList &controlMap)
+@@ -117,11 +137,57 @@ void Settings::set(libcamera::ControlList &controlMap)
          controlMap.set(libcamera::controls::ExposureTime, m_exposureTime);
      }
  
@@ -192,7 +213,8 @@ index 5cdb68e..2aa4720 100644
 +        const auto it = info ? info->find(&libcamera::controls::ScalerCrop) : libcamera::ControlInfoMap::const_iterator{};
 +        if (info && it != info->end()) {
 +            const auto full = it->second.max().get<libcamera::Rectangle>();
-+            const libcamera::Size size(static_cast<unsigned int>(full.width / m_zoom), static_cast<unsigned int>(full.height / m_zoom));
++            const float scale = m_minZoom / m_zoom;
++            const libcamera::Size size(static_cast<unsigned int>(full.width * scale), static_cast<unsigned int>(full.height * scale));
 +            const libcamera::Rectangle crop(full.x + static_cast<int>(full.width - size.width) / 2,
 +                                           full.y + static_cast<int>(full.height - size.height) / 2,
 +                                           size);
@@ -214,13 +236,18 @@ index 5cdb68e..2aa4720 100644
 +    if (!m_zoomAvailable) {
 +        return false;
 +    }
-+    m_zoom = std::clamp(zoom, 1.0f, m_maxZoom);
++    m_zoom = std::clamp(zoom, m_minZoom, m_maxZoom);
 +    return true;
 +}
 +
 +float Settings::getZoom() const
 +{
 +    return m_zoom;
++}
++
++float Settings::minZoom() const
++{
++    return m_minZoom;
 +}
 +
 +float Settings::maxZoom() const
@@ -230,39 +257,41 @@ index 5cdb68e..2aa4720 100644
 +
  void Settings::reset()
  {
-+    m_zoom = 1.0f;
++    m_zoom = m_minZoom;
      unSetAeEnable();
      unSetExposureValue();
      unSetAfWindow();
 diff --git a/src/plasmacamera/settings.h b/src/plasmacamera/settings.h
-index e09a764..52e2926 100644
+index e09a764..7b23650 100644
 --- a/src/plasmacamera/settings.h
 +++ b/src/plasmacamera/settings.h
-@@ -48,6 +48,12 @@ public:
+@@ -48,6 +48,13 @@ public:
      void unSetAeEnable();
      bool getAeEnable() const;
  
-+    // Digital zoom, as a factor of the whole image the camera can crop from
++    // Zoom, against the camera's default crop: below 1 where a wider lens sees more
 +    bool canSetZoom() const;
 +    bool trySetZoom(float zoom);
 +    float getZoom() const;
++    float minZoom() const;
 +    float maxZoom() const;
 +
      bool canSetExposureValue() const;
      bool trySetExposureValue(float exposureValue);
      bool isSetExposureValue() const;
-@@ -150,6 +156,10 @@ private:
+@@ -150,6 +157,11 @@ private:
      bool m_aeEnableUseDefault = true;
      bool m_aeEnableAvailable = false;
  
 +    bool m_zoomAvailable = false;
 +    float m_zoom = 1.0f;
++    float m_minZoom = 1.0f;
 +    float m_maxZoom = 1.0f;
 +
      float m_exposureValue = 0.0f; // set range to [-2, 2] with 0.25 steps
      float m_exposureValueMin = -2.0f;
      float m_exposureValueMax = 2.0f;
-@@ -250,11 +260,4 @@ private:
+@@ -250,11 +262,4 @@ private:
      bool m_manualSaturation = false;
      bool m_manualSaturationAvailable = false;
  
