@@ -2,7 +2,7 @@ maintainer="Trijal Saha <trijalsaha2012@gmail.com>"
 pkgname=device-google-comet
 pkgdesc="Google Pixel 9 Pro Fold"
 pkgver=1
-pkgrel=6
+pkgrel=7
 url="https://postmarketos.org"
 license="MIT"
 arch="aarch64"
@@ -19,6 +19,8 @@ depends="
 	android-tools
 	ffmpeg-libavcodec
 	linux-postmarketos-zumapro
+	libcamera
+	libcamera-ipa
 	firmware-google-comet-brcm_a0
 	firmware-google-comet-brcm_b0
 	firmware-google-comet-brcm_b1

@@ -2,7 +2,7 @@ maintainer="Trijal Saha <trijalsaha2012@gmail.com>"
 pkgname=device-google-tegu
 pkgdesc="Google Pixel 9a"
 pkgver=1
-pkgrel=5
+pkgrel=6
 url="https://postmarketos.org"
 license="MIT"
 arch="aarch64"
@@ -12,6 +12,8 @@ depends="
 	pcsc-ifd-se-gto
 	android-tools
 	linux-postmarketos-zumapro
+	libcamera
+	libcamera-ipa
 	firmware-google-tegu-brcm_a3
 	firmware-google-tegu-modem
 	firmware-google-tegu-aoc

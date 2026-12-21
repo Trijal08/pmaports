@@ -2,7 +2,7 @@ maintainer="Trijal Saha <trijalsaha2012@gmail.com>"
 pkgname=device-google-tokay
 pkgdesc="Google Pixel 9"
 pkgver=1
-pkgrel=9
+pkgrel=10
 url="https://postmarketos.org"
 license="MIT"
 arch="aarch64"
@@ -22,6 +22,8 @@ depends="
 	android-tools
 	ffmpeg-libavcodec
 	linux-postmarketos-zumapro
+	libcamera
+	libcamera-ipa
 	firmware-google-tokay-brcm_a0
 	firmware-google-tokay-brcm_b0
 	firmware-google-tokay-brcm_b1
