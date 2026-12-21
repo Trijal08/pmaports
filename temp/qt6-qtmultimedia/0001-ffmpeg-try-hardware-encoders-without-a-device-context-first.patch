@@ -1,0 +1,39 @@
+From: Trijal Saha <trijalsaha2012@gmail.com>
+Subject: [PATCH] FFmpeg: try hardware encoders without a device context first
+
+Encoders with hardware of their own but no hw device context -- V4L2
+mem2mem encoders, which take ordinary frames -- fall through to the
+software search, where encoders are ranked only by how close their
+pixel formats are to the source's. libx265's 4:2:2 12-bit formats then
+outrank an MFC encoder's NV12, and a phone records 4K HEVC on its CPU
+next to an idle hardware encoder. Rank encoders that declare
+AV_CODEC_CAP_HARDWARE above the software ones in that search; one that
+cannot open still falls through to the next.
+---
+diff --git a/src/plugins/multimedia/ffmpeg/recordingengine/qffmpegvideoframeencoder.cpp b/src/plugins/multimedia/ffmpeg/recordingengine/qffmpegvideoframeencoder.cpp
+index aba4971..a6fa093 100644
+--- a/src/plugins/multimedia/ffmpeg/recordingengine/qffmpegvideoframeencoder.cpp
++++ b/src/plugins/multimedia/ffmpeg/recordingengine/qffmpegvideoframeencoder.cpp
+@@ -110,9 +110,21 @@ VideoFrameEncoderUPtr VideoFrameEncoder::create(const QMediaEncoderSettings &enc
+     if (!encoder) {
+         // otherwise fall back to software
+         encoder = [&]() -> VideoFrameEncoderUPtr {
++            // Encoders with hardware of their own but no hw device context -- V4L2
++            // mem2mem ones, which take ordinary frames -- arrive here too. Try them
++            // ahead of the software encoders: a format score only says how
++            // close a codec's formats are to the source, and a software encoder
++            // with a closer one is still far slower. One that cannot open falls
++            // through to the next.
+             const std::vector encoders = findAndScoreEncoders(codecId, [&](const Codec &codec) {
+                 const QSize resolution = adjustVideoResolution(codec, encoderSettings.videoResolution());
+-                return findSWFormatScores(codec, sourceParams.swFormat, resolution);
++                // Format scores move in tens and hundreds; this puts every usable
++                // hardware encoder above every software one, in their own order.
++                constexpr int hardwareEncoderPreference = 1 << 20;
++                AVScore score = findSWFormatScores(codec, sourceParams.swFormat, resolution);
++                if (score != NotSuitableAVScore && (codec.capabilities() & AV_CODEC_CAP_HARDWARE))
++                    score += hardwareEncoderPreference;
++                return score;
+             });
+ 
+             for (const auto &[codec, score] : encoders) {
