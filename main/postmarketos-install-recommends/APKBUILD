@@ -1,7 +1,7 @@
-maintainer="Clayton Craft <clayton@craftyguy.net>"
+maintainer=""
 pkgname=postmarketos-install-recommends
 pkgver=0.3
-pkgrel=0
+pkgrel=1
 pkgdesc="Script to quickly install pmb_recommends for a package"
 url="https://gitlab.postmarketos.org/postmarketOS/postmarketos-install-recommends"
 options="!check"  # no tests
