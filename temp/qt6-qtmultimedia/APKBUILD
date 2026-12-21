@@ -7,7 +7,7 @@ maintainer="Bart Ribbers <bribbers@disroot.org>"
 pkgname=qt6-qtmultimedia
 _pkgver=6.12.1
 pkgver=9999$_pkgver
-pkgrel=2
+pkgrel=3
 pkgdesc="Classes for audio, video, radio and camera functionality"
 url="https://qt.io/"
 arch="all"
@@ -64,6 +64,9 @@ esac
 source="https://download.qt.io/$_rel/qt/${_pkgver%.*}/${_pkgver/_/-}/submodules/qtmultimedia-everywhere-src-${_pkgver/_/-}.tar.xz
 	select.patch
 	0001-ffmpeg-try-hardware-encoders-without-a-device-context-first.patch
+	0002-FFmpeg-keep-hardware-encoders-that-also-take-frames-.patch
+	0003-FFmpeg-give-the-encoder-frames-it-can-reference.patch
+	0004-FFmpeg-record-frames-in-dma-bufs-without-a-copy.patch
 	"
 options="!check" # Tests don't run
 builddir="$srcdir/qtmultimedia-everywhere-src-${_pkgver/_/-}"
@@ -120,4 +123,7 @@ sha512sums="
 20b05ba1de7659b44d349692cafa3fba87458c42bf3de59cff3a0529cfebfc9c6bb224e9e6d455ca59f2fbd955f7bd79d6d8fa34ce9234b54c14262c8c8edf8d  qtmultimedia-everywhere-src-6.12.1.tar.xz
 1777a0c30cfa9fbcdcc1cf44e95822c6521b3ba95fb7a49e01a11e8107f24c0850b18fe2ac88fb1c1f88dfc5c2ed4ef17e081ef4e5a3cfbf4fb28c715f3935c5  select.patch
 2755aad088ff9c015af2f04ee48a004edaac7dfaeb40bade5c8e2c3d0017dfeb1c7007ce0cfe1e90d3b49f97385c570a065913cd911cded14c12c05f68781809  0001-ffmpeg-try-hardware-encoders-without-a-device-context-first.patch
+206699f82241fd8092bf2859554015de9400454fbc35b9dd35a3808139cc4801ec4d2c05753282987d2cb0dcdedc70e57a44f2483df392f3661d62f3bdb85272  0002-FFmpeg-keep-hardware-encoders-that-also-take-frames-.patch
+99e4e163ecedb2ccb871761e069f80ed55eb184d2607febc83530cac0d44978ff04c788177b079872b8ed56f7865c6371505f679d38871a62f46dd661b5d6ed6  0003-FFmpeg-give-the-encoder-frames-it-can-reference.patch
+93fdee3f86f3ffa6dd3285aaada4556266538537dd3ce0c2a533637b27ed819f98e04430f5c4e7585074ade379dfbeaf326185414bfa0d5d534cfd5a66f55f95  0004-FFmpeg-record-frames-in-dma-bufs-without-a-copy.patch
 "

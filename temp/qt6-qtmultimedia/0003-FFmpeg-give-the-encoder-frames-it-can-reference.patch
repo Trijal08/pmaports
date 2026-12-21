@@ -1,0 +1,46 @@
+From 823d6df6bce1cc281dc40a362c01b4f967b69070 Mon Sep 17 00:00:00 2001
+From: Trijal Saha <trijalsaha2012@gmail.com>
+Date: Mon, 21 Dec 2026 15:21:36 -0500
+Subject: [PATCH 3/4] FFmpeg: give the encoder frames it can reference
+
+The data of a video frame went to FFmpeg in an AVFrame without buffer
+references, the frame itself being kept alive through opaque_ref. FFmpeg
+copies a frame without buffer references when it is sent to an encoder,
+into a buffer it allocates for it: a 12 MiB allocation, its page faults
+and a copy for every 4K frame, which kept recording from reaching 120
+frames a second.
+
+Hand the mapped data over as the frame's buffer, read-only, owning the
+video frame, so FFmpeg takes a reference instead.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../ffmpeg/recordingengine/qffmpegvideoencoder.cpp   | 12 +++++++++---
+ 1 file changed, 9 insertions(+), 3 deletions(-)
+
+diff --git a/src/plugins/multimedia/ffmpeg/recordingengine/qffmpegvideoencoder.cpp b/src/plugins/multimedia/ffmpeg/recordingengine/qffmpegvideoencoder.cpp
+index 7e4af0e..91abe1f 100644
+--- a/src/plugins/multimedia/ffmpeg/recordingengine/qffmpegvideoencoder.cpp
++++ b/src/plugins/multimedia/ffmpeg/recordingengine/qffmpegvideoencoder.cpp
+@@ -248,9 +248,15 @@ void VideoEncoder::processOne()
+         }
+ 
+         Q_ASSERT(avFrame->data[0]);
+-        // ensure the video frame and it's data is alive as long as it's being used in the encoder
+-        avFrame->opaque_ref = av_buffer_create(nullptr, 0, freeQVideoFrame,
+-                                               new QVideoFrameHolder{ frame, img }, 0);
++        // Hand the mapped data to FFmpeg as the frame's buffer, keeping the video frame alive as
++        // long as the encoder uses it: FFmpeg copies a frame without one into a buffer of its own
++        avFrame->buf[0] = av_buffer_create(avFrame->data[0], qMax(frame.mappedBytes(0), 1),
++                                           freeQVideoFrame, new QVideoFrameHolder{ frame, img },
++                                           AV_BUFFER_FLAG_READONLY);
++        if (!avFrame->buf[0]) {
++            qCWarning(qLcFFmpegVideoEncoder) << "Cannot reference the video frame";
++            return;
++        }
+     }
+ 
+     auto [startTime, endTime] = frameTimeStamps(frame);
+-- 
+2.56.1
+

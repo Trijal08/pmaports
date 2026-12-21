@@ -1,0 +1,290 @@
+From a66dbb547ebba6738d71138d2193d4d6423ffe4a Mon Sep 17 00:00:00 2001
+From: Trijal Saha <trijalsaha2012@gmail.com>
+Date: Mon, 21 Dec 2026 15:21:36 -0500
+Subject: [PATCH 4/4] FFmpeg: record frames in dma-bufs without a copy
+
+A frame in a dma-buf was mapped and its data copied into the encoder,
+even where the encoder could read the dma-buf itself. For a camera, whose
+buffers are uncached for the CPU, reading a 4K frame took longer than a
+frame lasts.
+
+When the first frame of a video source is in dma-bufs, look for an
+encoder that takes DRM PRIME frames, open it with the layout of the
+frames as its software format, and send it each frame as a DRM PRIME
+frame described from the frame's planes, holding the video frame until
+the encoder lets go of it. Planes in the same dma-buf are one object,
+however many descriptors they came with. Without such an encoder the
+frames are read from memory as before.
+
+QDmaBufVideoBuffer gets an accessor for its planes.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/multimedia/video/qdmabufvideobuffer_p.h   |  1 +
+ .../qffmpegrecordingengine.cpp                | 10 +++
+ .../recordingengine/qffmpegvideoencoder.cpp   | 90 +++++++++++++++++++
+ .../qffmpegvideoframeencoder.cpp              | 52 ++++++++++-
+ .../qffmpegvideoframeencoder_p.h              |  1 +
+ 5 files changed, 150 insertions(+), 4 deletions(-)
+
+diff --git a/src/multimedia/video/qdmabufvideobuffer_p.h b/src/multimedia/video/qdmabufvideobuffer_p.h
+index 54c8664..7373bc0 100644
+--- a/src/multimedia/video/qdmabufvideobuffer_p.h
++++ b/src/multimedia/video/qdmabufvideobuffer_p.h
+@@ -49,6 +49,7 @@ public:
+     void unmap() override;
+ 
+     QVideoFrameFormat::PixelFormat pixelFormat() const { return m_format; }
++    QSpan<const DmaBufPlane> planes() const { return QSpan(m_planes.data(), m_planeCount); }
+     QSize size() const { return m_size; }
+ 
+ private:
+diff --git a/src/plugins/multimedia/ffmpeg/recordingengine/qffmpegrecordingengine.cpp b/src/plugins/multimedia/ffmpeg/recordingengine/qffmpegrecordingengine.cpp
+index dc5a2ad..623ea3d 100644
+--- a/src/plugins/multimedia/ffmpeg/recordingengine/qffmpegrecordingengine.cpp
++++ b/src/plugins/multimedia/ffmpeg/recordingengine/qffmpegrecordingengine.cpp
+@@ -12,6 +12,8 @@
+ #include "private/qplatformaudiobufferinput_p.h"
+ #include "private/qplatformvideosource_p.h"
+ #include "private/qplatformvideoframeinput_p.h"
++#include "private/qhwvideobuffer_p.h"
++#include "private/qvideoframe_p.h"
+ 
+ #include "qdebug.h"
+ #include "qffmpegvideoencoder_p.h"
+@@ -158,6 +160,14 @@ void RecordingEngine::addVideoSource(QPlatformVideoSource *source, const QVideoF
+     std::optional<AVPixelFormat> hwPixelFormat = source->ffmpegHWPixelFormat()
+             ? AVPixelFormat(*source->ffmpegHWPixelFormat())
+             : std::optional<AVPixelFormat>{};
++#if QT_CONFIG(linux_dmabuf)
++    // Frames in dma-bufs can go to an encoder that takes them as they are
++    if (!hwPixelFormat && firstFrame.isValid()) {
++        const QHwVideoBuffer *buffer = QVideoFramePrivate::hwBuffer(firstFrame);
++        if (buffer && buffer->isDmaBuf())
++            hwPixelFormat = AV_PIX_FMT_DRM_PRIME;
++    }
++#endif
+ 
+     qCDebug(qLcFFmpegEncoder) << "adding video source" << source->metaObject()->className() << ":"
+                               << "pixelFormat=" << frameFormat.pixelFormat()
+diff --git a/src/plugins/multimedia/ffmpeg/recordingengine/qffmpegvideoencoder.cpp b/src/plugins/multimedia/ffmpeg/recordingengine/qffmpegvideoencoder.cpp
+index 91abe1f..43fde9c 100644
+--- a/src/plugins/multimedia/ffmpeg/recordingengine/qffmpegvideoencoder.cpp
++++ b/src/plugins/multimedia/ffmpeg/recordingengine/qffmpegvideoencoder.cpp
+@@ -8,6 +8,14 @@
+ #include "qffmpegrecordingengineutils_p.h"
+ #include "private/qvideoframe_p.h"
+ #include "private/qmultimediautils_p.h"
++#if QT_CONFIG(linux_dmabuf)
++#  include "private/qdmabufvideobuffer_p.h"
++extern "C" {
++#  include <libavutil/hwcontext_drm.h>
++}
++#  include <sys/stat.h>
++#  include <unistd.h>
++#endif
+ #include <QtCore/qloggingcategory.h>
+ 
+ QT_BEGIN_NAMESPACE
+@@ -193,6 +201,78 @@ static void freeQVideoFrame(void *opaque, uint8_t *)
+     delete reinterpret_cast<QVideoFrameHolder *>(opaque);
+ }
+ 
++#if QT_CONFIG(linux_dmabuf)
++struct QDmaBufFrameHolder
++{
++    QVideoFrame frame;
++    AVDRMFrameDescriptor desc;
++};
++
++static void freeDmaBufFrame(void *opaque, uint8_t *)
++{
++    delete reinterpret_cast<QDmaBufFrameHolder *>(opaque);
++}
++
++/*
++ * A DRM PRIME frame of a frame in dma-bufs, holding the video frame as long as
++ * the encoder uses it. Planes in the same dma-buf share an object, whichever
++ * descriptor each came with.
++ */
++static AVFrameUPtr makeDmaBufAVFrame(const QVideoFrame &frame)
++{
++    using namespace QtMultimediaPrivate;
++
++    auto *buffer = dynamic_cast<const QDmaBufVideoBuffer *>(QVideoFramePrivate::hwBuffer(frame));
++    if (!buffer)
++        return {};
++
++    auto holder = std::make_unique<QDmaBufFrameHolder>();
++    holder->frame = frame;
++    AVDRMFrameDescriptor &desc = holder->desc;
++    AVDRMLayerDescriptor &layer = desc.layers[0];
++    struct stat objects[AV_DRM_MAX_PLANES] = {};
++
++    desc.nb_layers = 1;
++    for (const DmaBufPlane &plane : buffer->planes()) {
++        struct stat st;
++        if (::fstat(plane.fd, &st))
++            return {};
++
++        int object = 0;
++        while (object < desc.nb_objects
++               && (objects[object].st_dev != st.st_dev || objects[object].st_ino != st.st_ino))
++            ++object;
++        if (object == desc.nb_objects) {
++            const off_t size = ::lseek(plane.fd, 0, SEEK_END);
++            if (size < 0 || desc.nb_objects == AV_DRM_MAX_PLANES)
++                return {};
++            objects[object] = st;
++            desc.objects[object].fd = plane.fd;
++            desc.objects[object].size = size_t(size);
++            desc.objects[object].format_modifier = quint64(plane.modifier);
++            ++desc.nb_objects;
++        }
++
++        AVDRMPlaneDescriptor &out = layer.planes[layer.nb_planes++];
++        out.object_index = object;
++        out.offset = plane.offset;
++        out.pitch = plane.pitch;
++    }
++
++    AVFrameUPtr avFrame = makeAVFrame();
++    avFrame->format = AV_PIX_FMT_DRM_PRIME;
++    avFrame->width = frame.width();
++    avFrame->height = frame.height();
++    avFrame->data[0] = reinterpret_cast<uint8_t *>(&desc);
++    avFrame->buf[0] = av_buffer_create(reinterpret_cast<uint8_t *>(&desc), sizeof(desc),
++                                       freeDmaBufFrame, holder.get(), 0);
++    if (!avFrame->buf[0])
++        return {};
++    holder.release();
++    return avFrame;
++}
++#endif
++
+ void VideoEncoder::processOne()
+ {
+     Q_ASSERT(m_frameEncoder);
+@@ -216,6 +296,16 @@ void VideoEncoder::processOne()
+             avFrame.reset(av_frame_clone(hwFrame));
+     }
+ 
++#if QT_CONFIG(linux_dmabuf)
++    if (!avFrame && m_frameEncoder->sourceFormat() == AV_PIX_FMT_DRM_PRIME) {
++        avFrame = makeDmaBufAVFrame(frame);
++        if (!avFrame) {
++            qCWarning(qLcFFmpegVideoEncoder) << "Cannot describe the frame's dma-bufs";
++            return;
++        }
++    }
++#endif
++
+     if (!avFrame) {
+         frame.map(QVideoFrame::ReadOnly);
+         auto size = frame.size();
+diff --git a/src/plugins/multimedia/ffmpeg/recordingengine/qffmpegvideoframeencoder.cpp b/src/plugins/multimedia/ffmpeg/recordingengine/qffmpegvideoframeencoder.cpp
+index a6fa093..b6fb49b 100644
+--- a/src/plugins/multimedia/ffmpeg/recordingengine/qffmpegvideoframeencoder.cpp
++++ b/src/plugins/multimedia/ffmpeg/recordingengine/qffmpegvideoframeencoder.cpp
+@@ -79,8 +79,35 @@ VideoFrameEncoderUPtr VideoFrameEncoder::create(const QMediaEncoderSettings &enc
+     const AVCodecID codecId = avCodecID(encoderSettings);
+     const bool needsGlobalHeader = muxerNeedsGlobalHeader(formatContext);
+ 
+-    // first we try to open a hardware encoder
++    // Frames in dma-bufs go to an encoder that takes them as they are, without a copy
+     VideoFrameEncoderUPtr encoder = [&]() -> VideoFrameEncoderUPtr {
++        if (sourceParams.format != AV_PIX_FMT_DRM_PRIME)
++            return nullptr;
++        const std::vector encoders = findAndScoreEncoders(codecId, [&](const Codec &codec) {
++            return ranges::contains(codec.pixelFormats(), AV_PIX_FMT_DRM_PRIME)
++                    ? DefaultAVScore
++                    : NotSuitableAVScore;
++        });
++        for (const auto &[codec, score] : encoders) {
++            VideoFrameEncoderUPtr encoder(new VideoFrameEncoder(stream, codec, nullptr, sourceParams,
++                                                                encoderSettings, needsGlobalHeader));
++            if (encoder->m_targetSize == sourceParams.size && encoder->initDmaBufTarget())
++                return encoder;
++        }
++        return nullptr;
++    }();
++    if (encoder) {
++        qCDebug(qLcVideoFrameEncoder) << "found dma-buf encoder" << encoder->m_codec.name();
++        return encoder;
++    }
++
++    // Otherwise the frames are read from memory
++    SourceParams params = sourceParams;
++    if (params.format == AV_PIX_FMT_DRM_PRIME)
++        params.format = params.swFormat;
++
++    // first we try to open a hardware encoder
++    encoder = [&]() -> VideoFrameEncoderUPtr {
+         const std::vector encoders = findAndScoreEncoders(codecId, [](const Codec &codec) {
+             std::optional<AVHWDeviceType> deviceType = getHwDeviceType(codec);
+             if (!deviceType)
+@@ -99,7 +126,7 @@ VideoFrameEncoderUPtr VideoFrameEncoder::create(const QMediaEncoderSettings &enc
+                 continue;
+             if (!hwAccel->matchesSizeContraints(encoderSettings.videoResolution()))
+                 continue;
+-            auto encoder = create(stream, codec, std::move(hwAccel), sourceParams, encoderSettings,
++            auto encoder = create(stream, codec, std::move(hwAccel), params, encoderSettings,
+                                   needsGlobalHeader);
+             if (encoder)
+                 return encoder;
+@@ -121,14 +148,14 @@ VideoFrameEncoderUPtr VideoFrameEncoder::create(const QMediaEncoderSettings &enc
+                 // Format scores move in tens and hundreds; this puts every usable
+                 // hardware encoder above every software one, in their own order.
+                 constexpr int hardwareEncoderPreference = 1 << 20;
+-                AVScore score = findSWFormatScores(codec, sourceParams.swFormat, resolution);
++                AVScore score = findSWFormatScores(codec, params.swFormat, resolution);
+                 if (score != NotSuitableAVScore && (codec.capabilities() & AV_CODEC_CAP_HARDWARE))
+                     score += hardwareEncoderPreference;
+                 return score;
+             });
+ 
+             for (const auto &[codec, score] : encoders) {
+-                auto encoder = create(stream, codec, nullptr, sourceParams, encoderSettings,
++                auto encoder = create(stream, codec, nullptr, params, encoderSettings,
+                                       needsGlobalHeader);
+                 if (encoder)
+                     return encoder;
+@@ -272,6 +299,23 @@ std::vector<ScoredPixelFormat> VideoFrameEncoder::enumerateTargetSwFormats() con
+                                                 m_targetSize);
+ }
+ 
++/* Opens the codec for the source's DRM PRIME frames, in the layout of its frames */
++bool VideoFrameEncoder::initDmaBufTarget()
++{
++    m_targetFormat = AV_PIX_FMT_DRM_PRIME;
++    m_targetSWFormat = m_sourceSWFormat;
++    m_stream->codecpar->format = AV_PIX_FMT_DRM_PRIME;
++
++    if (!initCodecContext())
++        return false;
++    m_codecContext->sw_pix_fmt = m_targetSWFormat;
++    if (!open())
++        return false;
++
++    updateConversions();
++    return true;
++}
++
+ bool VideoFrameEncoder::tryInitTargetSwFormat(AVPixelFormat targetSwFormat)
+ {
+     qCDebug(qLcVideoFrameEncoder) << "Trying to init target sw format" << m_targetFormat
+diff --git a/src/plugins/multimedia/ffmpeg/recordingengine/qffmpegvideoframeencoder_p.h b/src/plugins/multimedia/ffmpeg/recordingengine/qffmpegvideoframeencoder_p.h
+index 1b6dc6e..b407fb3 100644
+--- a/src/plugins/multimedia/ffmpeg/recordingengine/qffmpegvideoframeencoder_p.h
++++ b/src/plugins/multimedia/ffmpeg/recordingengine/qffmpegvideoframeencoder_p.h
+@@ -83,6 +83,7 @@ private:
+ 
+     std::vector<ScoredPixelFormat> enumerateTargetSwFormats() const; // sorted by score
+     bool tryInitTargetSwFormat(AVPixelFormat targetSwFormat);
++    bool initDmaBufTarget();
+ 
+     bool initCodecContext();
+ 
+-- 
+2.56.1
+
