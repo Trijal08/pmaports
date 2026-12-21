@@ -1,0 +1,71 @@
+# Forked from Alpine for temporary downstream patches: 0002 copies each row
+# out of the camera buffer before converting it, which is what keeps the
+# viewfinder at full rate on cameras whose buffers the CPU sees uncached
+# (the Pixel 9 Pro's hardware ISP).
+# The group tag is just to easily find this APKBUILD by some scripts for automation
+# group=kde-applications
+maintainer="Bart Ribbers <bribbers@disroot.org>"
+pkgname=plasma-camera
+_pkgver=26.08.3
+pkgver=9999$_pkgver
+pkgrel=0
+pkgdesc="Camera application for Plasma Mobile"
+# armhf blocked by qt6-qtdeclarative
+arch="all !armhf"
+url="https://invent.kde.org/plasma-mobile/plasma-camera"
+license="GPL-3.0-or-later AND BSD-3-Clause"
+depends="
+	gst-plugins-bad
+	gst-plugins-good
+	kirigami
+	kirigami-addons
+	libcamera
+	qt6-qtmultimedia
+	qt6-qtsensors
+	"
+makedepends="
+	extra-cmake-modules
+	kcoreaddons-dev
+	ki18n-dev
+	kirigami-dev
+	libcamera-dev
+	libkexiv2-dev
+	qt6-qtbase-dev
+	qt6-qtdeclarative-dev
+	qt6-qtmultimedia-dev
+	qt6-qtsensors-dev
+	qt6-qtsvg-dev
+	samurai
+	"
+checkdepends="appstream"
+subpackages="$pkgname-lang"
+_repo_url="https://invent.kde.org/plasma-mobile/plasma-camera.git"
+source="https://download.kde.org/stable/release-service/$_pkgver/src/plasma-camera-$_pkgver.tar.xz
+	0001-Libcamera-0.8-support.patch
+	0002-converter-copy-each-row-out-before-converting-it.patch
+	"
+
+builddir="$srcdir/$pkgname-$_pkgver"
+
+build() {
+	cmake -B build -G Ninja \
+		-DCMAKE_BUILD_TYPE=RelWithDebInfo \
+		-DCMAKE_INSTALL_PREFIX=/usr \
+		-DCMAKE_INSTALL_LIBDIR=lib \
+		-DCMAKE_CXX_STANDARD=20
+	cmake --build build
+}
+
+check() {
+	ctest --test-dir build
+}
+
+package() {
+	DESTDIR="$pkgdir" cmake --install build
+}
+
+sha512sums="
+79e78339f5944e31adf04934f41fdbcdfe07f92e4a0658c86b3b2b5565d0a849f79461984677c4b1aea30ed5ee215400816025611a84ea47a265b2bee8bce62e  plasma-camera-26.08.3.tar.xz
+8a3ff9f94478864ceada300d6a6c7490c577e44574e2c5a733332b1524177fd129cbaddfdf7adce5110d1d25bf63ebd55fd063ca125c9dd21a0a6ef5499d1596  0001-Libcamera-0.8-support.patch
+431576bd64837f35922f78d0484ff7a30b70f2eabb8a91164758dfa897a65c3686bfddfbf3e62a0f83cb19bf1eccbd7303267750be47d90787191fc6fe3a1858  0002-converter-copy-each-row-out-before-converting-it.patch
+"
