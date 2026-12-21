@@ -7,7 +7,7 @@ maintainer="Achill Gilgenast <achill@achill.org>"
 pkgname=ffmpeg
 pkgver=9.1_git20261221
 _commit="3c79db93c0be55bf72aab92b1206d61e881ad7e8"
-pkgrel=0
+pkgrel=1
 pkgdesc="Complete and free Internet live audio and video broadcasting solution for Linux/Unix"
 url="https://ffmpeg.org/"
 arch="all"
@@ -52,6 +52,7 @@ makedepends="
 	pulseaudio-dev
 	rav1e-dev
 	sdl2-dev
+	svt-av1-dev
 	sndio-dev
 	soxr-dev
 	v4l-utils-dev
@@ -234,7 +235,8 @@ case "$CARCH" in
 x86|armhf|armv7)
 	;;
 *)
-	makedepends="$makedepends svt-av1-dev"
+	# svt-av1-dev is in makedepends above: pmbootstrap installs build
+	# dependencies without evaluating this case
 	_svt_av1="--enable-libsvtav1"
 	;;
 esac
