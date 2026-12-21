@@ -1,7 +1,7 @@
-maintainer="Clayton Craft <clayton@craftyguy.net>"
+maintainer=""
 pkgname=msm-fb-refresher
 pkgver=0.2
-pkgrel=7
+pkgrel=8
 pkgdesc="Display refresher for Qualcomm devices"
 arch="all"
 url="https://github.com/AsteroidOS/msm-fb-refresher"
