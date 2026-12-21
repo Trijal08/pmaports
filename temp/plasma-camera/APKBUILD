@@ -8,12 +8,14 @@ maintainer="Bart Ribbers <bribbers@disroot.org>"
 pkgname=plasma-camera
 _pkgver=26.08.3
 pkgver=9999$_pkgver
-pkgrel=1
+pkgrel=2
 pkgdesc="Camera application for Plasma Mobile"
 # armhf blocked by qt6-qtdeclarative
 arch="all !armhf"
 url="https://invent.kde.org/plasma-mobile/plasma-camera"
 license="GPL-3.0-or-later AND BSD-3-Clause"
+# Native build: Kirigami wants OpenMP, which the crossdirect toolchain has no runtime for
+options="!pmb:crossdirect"
 depends="
 	gst-plugins-bad
 	gst-plugins-good
