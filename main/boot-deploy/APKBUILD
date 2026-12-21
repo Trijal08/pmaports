@@ -1,7 +1,7 @@
-maintainer=""
+maintainer="Aelin (@Aelin) <aelin@nura.eco>"
 pkgname=boot-deploy
 pkgver=0.25.0
-pkgrel=3
+pkgrel=4
 pkgdesc="tool for finalizing and deploying boot related files"
 url="https://gitlab.nura.eco/nura/boot-deploy"
 arch="noarch"
