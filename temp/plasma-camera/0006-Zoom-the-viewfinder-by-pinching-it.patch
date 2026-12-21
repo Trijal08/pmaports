@@ -1,0 +1,279 @@
+From 705718697b36c5f61325b34f54b3971067ef15b0 Mon Sep 17 00:00:00 2001
+From: Trijal Saha <trijalsaha2012@gmail.com>
+Date: Mon, 21 Dec 2026 15:37:09 -0500
+Subject: [PATCH] Zoom the viewfinder by pinching it
+
+The camera's ScalerCrop was never set: there was no zoom.
+
+Where the camera takes ScalerCrop, offer a zoom from the whole image down
+to the smallest crop it takes, pinched on the viewfinder or turned with a
+mouse wheel, and send each request the crop centred on the image at that
+zoom. A button shows the zoom while it is above 1x and returns to 1x.
+Each camera starts at 1x.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/contents/ui/camera/Viewfinder.qml | 33 ++++++++++++++++
+ src/plasmacamera.cpp                  | 22 +++++++++++
+ src/plasmacamera.h                    |  7 ++++
+ src/plasmacamera/settings.cpp         | 55 +++++++++++++++++++++++++--
+ src/plasmacamera/settings.h           | 17 +++++----
+ 5 files changed, 124 insertions(+), 10 deletions(-)
+
+diff --git a/src/contents/ui/camera/Viewfinder.qml b/src/contents/ui/camera/Viewfinder.qml
+index 405c20e..7fb6c35 100644
+--- a/src/contents/ui/camera/Viewfinder.qml
++++ b/src/contents/ui/camera/Viewfinder.qml
+@@ -35,4 +35,37 @@ Rectangle {
+         width: parent.width
+         height: parent.height
+     }
++
++    // Digital zoom: pinch, or the wheel where there is one
++    function zoomTo(zoom: real): void {
++        root.camera.zoom = Math.max(1, Math.min(root.camera.maximumZoom, zoom));
++    }
++
++    PinchHandler {
++        property real startZoom: 1
++
++        target: null
++        enabled: root.camera.zoomAvailable
++        onActiveChanged: {
++            if (active) {
++                startZoom = root.camera.zoom;
++            }
++        }
++        onActiveScaleChanged: root.zoomTo(startZoom * activeScale)
++    }
++
++    WheelHandler {
++        enabled: root.camera.zoomAvailable
++        onWheel: (event) => root.zoomTo(root.camera.zoom * Math.pow(1.2, event.angleDelta.y / 120))
++    }
++
++    QQC2.Button {
++        anchors.horizontalCenter: parent.horizontalCenter
++        anchors.bottom: parent.bottom
++        anchors.bottomMargin: root.bottomMargin + Kirigami.Units.largeSpacing
++
++        visible: root.camera.zoomAvailable && root.camera.zoom > 1.05
++        text: i18nc("@action:button Zoom factor; tap to return to 1x", "%1×", root.camera.zoom.toFixed(1))
++        onClicked: root.camera.zoom = 1
++    }
+ }
+\ No newline at end of file
+diff --git a/src/plasmacamera.cpp b/src/plasmacamera.cpp
+index 53fab24..80ceb3c 100644
+--- a/src/plasmacamera.cpp
++++ b/src/plasmacamera.cpp
+@@ -205,6 +205,21 @@ int PlasmaCamera::exposureTime() const
+     return m_settings.getExposureTime();
+ }
+ 
++bool PlasmaCamera::zoomAvailable() const
++{
++    return m_settings.canSetZoom();
++}
++
++float PlasmaCamera::zoom() const
++{
++    return m_settings.getZoom();
++}
++
++float PlasmaCamera::maximumZoom() const
++{
++    return m_settings.maxZoom();
++}
++
+ bool PlasmaCamera::exposureValueAvailable() const
+ {
+     return m_settings.canSetExposureValue();
+@@ -370,6 +385,13 @@ void PlasmaCamera::resetExposureTime()
+     Q_EMIT settingsChanged(m_settings);
+ }
+ 
++void PlasmaCamera::setZoom(const float zoom)
++{
++    if (m_settings.trySetZoom(zoom)) {
++        Q_EMIT settingsChanged(m_settings);
++    }
++}
++
+ void PlasmaCamera::setExposureValue(const float exposureValue)
+ {
+     if (m_settings.canSetExposureValue() && m_settings.trySetExposureValue(exposureValue)) {
+diff --git a/src/plasmacamera.h b/src/plasmacamera.h
+index 76900a3..cf59118 100644
+--- a/src/plasmacamera.h
++++ b/src/plasmacamera.h
+@@ -62,6 +62,9 @@ class PlasmaCamera : public QObject
+     // Brightness
+     // Q_PROPERTY(int iso READ iso WRITE setIso RESET resetIso NOTIFY settingsChanged)
+     // Q_PROPERTY(int exposureTime READ exposureTime WRITE setExposureTime RESET resetExposureTime NOTIFY settingsChanged)
++    Q_PROPERTY(bool zoomAvailable READ zoomAvailable NOTIFY settingsChanged)
++    Q_PROPERTY(float zoom READ zoom WRITE setZoom NOTIFY settingsChanged)
++    Q_PROPERTY(float maximumZoom READ maximumZoom NOTIFY settingsChanged)
+     Q_PROPERTY(bool exposureValueAvailable READ exposureValueAvailable NOTIFY settingsChanged)
+     Q_PROPERTY(float exposureValue READ exposureValue WRITE setExposureValue RESET resetExposureValue NOTIFY settingsChanged)
+ 
+@@ -149,6 +152,9 @@ public:
+     // Brightness
+     int iso() const;
+     int exposureTime() const;
++    bool zoomAvailable() const;
++    float zoom() const;
++    float maximumZoom() const;
+     bool exposureValueAvailable() const;
+     float exposureValue() const;
+ 
+@@ -205,6 +211,7 @@ public Q_SLOTS:
+     // Brightness
+     void setIso(int iso);
+     void setExposureTime(int exposureTime);
++    void setZoom(float zoom);
+     void setExposureValue(float exposureValue);
+     void resetIso();
+     void resetExposureTime();
+diff --git a/src/plasmacamera/settings.cpp b/src/plasmacamera/settings.cpp
+index 5cdb68e..2aa4720 100644
+--- a/src/plasmacamera/settings.cpp
++++ b/src/plasmacamera/settings.cpp
+@@ -4,6 +4,8 @@
+ 
+ #include "settings.h"
+ 
++#include <algorithm>
++
+ Settings::Settings() {}
+ 
+ Settings::~Settings() {}
+@@ -11,6 +13,8 @@ Settings::~Settings() {}
+ void Settings::load(const libcamera::ControlInfoMap &infoMap)
+ {
+     reset();
++    m_zoomAvailable = false;
++    m_maxZoom = 1.0f;
+ 
+     qDebug() << "Loading settings:";
+     for (const auto &[controlId, controlInfo] : infoMap) {
+@@ -27,6 +31,14 @@ void Settings::load(const libcamera::ControlInfoMap &infoMap)
+             m_aeEnable = m_aeEnableDefault;
+             break;
+ 
++        case libcamera::controls::SCALER_CROP: {
++            const auto full = controlInfo.max().get<libcamera::Rectangle>();
++            const auto smallest = controlInfo.min().get<libcamera::Rectangle>();
++            m_zoomAvailable = full.width > 0 && smallest.width > 0;
++            m_maxZoom = m_zoomAvailable ? std::max(1.0f, static_cast<float>(full.width) / smallest.width) : 1.0f;
++            break;
++        }
++
+         // TODO: this value doesn't seem to be set by any camera tested, should we drop it?
+         case libcamera::controls::EXPOSURE_VALUE:
+             m_manualExposureValueAvailable = true;
+@@ -91,9 +103,6 @@ void Settings::load(const libcamera::ControlInfoMap &infoMap)
+             break;
+ 
+         case libcamera::controls::HDR_MODE:
+-            // break;
+-
+-        case libcamera::controls::SCALER_CROP:
+             break;
+ 
+         default:
+@@ -117,11 +126,51 @@ void Settings::set(libcamera::ControlList &controlMap)
+         controlMap.set(libcamera::controls::ExposureTime, m_exposureTime);
+     }
+ 
++    // The crop is worked out against the camera's current range, which is its configured mode's
++    if (m_zoomAvailable) {
++        const libcamera::ControlInfoMap *info = controlMap.infoMap();
++        const auto it = info ? info->find(&libcamera::controls::ScalerCrop) : libcamera::ControlInfoMap::const_iterator{};
++        if (info && it != info->end()) {
++            const auto full = it->second.max().get<libcamera::Rectangle>();
++            const libcamera::Size size(static_cast<unsigned int>(full.width / m_zoom), static_cast<unsigned int>(full.height / m_zoom));
++            const libcamera::Rectangle crop(full.x + static_cast<int>(full.width - size.width) / 2,
++                                           full.y + static_cast<int>(full.height - size.height) / 2,
++                                           size);
++            controlMap.set(libcamera::controls::ScalerCrop, crop);
++        }
++    }
++
+     // TODO: implement the rest of the settings
+ }
+ 
++// Zoom
++bool Settings::canSetZoom() const
++{
++    return m_zoomAvailable;
++}
++
++bool Settings::trySetZoom(const float zoom)
++{
++    if (!m_zoomAvailable) {
++        return false;
++    }
++    m_zoom = std::clamp(zoom, 1.0f, m_maxZoom);
++    return true;
++}
++
++float Settings::getZoom() const
++{
++    return m_zoom;
++}
++
++float Settings::maxZoom() const
++{
++    return m_maxZoom;
++}
++
+ void Settings::reset()
+ {
++    m_zoom = 1.0f;
+     unSetAeEnable();
+     unSetExposureValue();
+     unSetAfWindow();
+diff --git a/src/plasmacamera/settings.h b/src/plasmacamera/settings.h
+index e09a764..52e2926 100644
+--- a/src/plasmacamera/settings.h
++++ b/src/plasmacamera/settings.h
+@@ -48,6 +48,12 @@ public:
+     void unSetAeEnable();
+     bool getAeEnable() const;
+ 
++    // Digital zoom, as a factor of the whole image the camera can crop from
++    bool canSetZoom() const;
++    bool trySetZoom(float zoom);
++    float getZoom() const;
++    float maxZoom() const;
++
+     bool canSetExposureValue() const;
+     bool trySetExposureValue(float exposureValue);
+     bool isSetExposureValue() const;
+@@ -150,6 +156,10 @@ private:
+     bool m_aeEnableUseDefault = true;
+     bool m_aeEnableAvailable = false;
+ 
++    bool m_zoomAvailable = false;
++    float m_zoom = 1.0f;
++    float m_maxZoom = 1.0f;
++
+     float m_exposureValue = 0.0f; // set range to [-2, 2] with 0.25 steps
+     float m_exposureValueMin = -2.0f;
+     float m_exposureValueMax = 2.0f;
+@@ -250,11 +260,4 @@ private:
+     bool m_manualSaturation = false;
+     bool m_manualSaturationAvailable = false;
+ 
+-    // Zoom Settings
+-    /*
+-     * - ScalerCrop
+-     *  - for digital zoom
+-     *  - libcamera documentation says it might not work for all platforms
+-     *  - might make more sense to implement in Qt by cropping the QImage
+-     */
+ };
+-- 
+2.56.1
+
