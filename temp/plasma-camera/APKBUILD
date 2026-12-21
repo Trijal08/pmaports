@@ -8,7 +8,7 @@ maintainer="Bart Ribbers <bribbers@disroot.org>"
 pkgname=plasma-camera
 _pkgver=26.08.3
 pkgver=9999$_pkgver
-pkgrel=0
+pkgrel=1
 pkgdesc="Camera application for Plasma Mobile"
 # armhf blocked by qt6-qtdeclarative
 arch="all !armhf"
@@ -43,6 +43,7 @@ _repo_url="https://invent.kde.org/plasma-mobile/plasma-camera.git"
 source="https://download.kde.org/stable/release-service/$_pkgver/src/plasma-camera-$_pkgver.tar.xz
 	0001-Libcamera-0.8-support.patch
 	0002-converter-copy-each-row-out-before-converting-it.patch
+	0003-recording-send-each-frame-with-timestamps-of-its-own.patch
 	"
 
 builddir="$srcdir/$pkgname-$_pkgver"
@@ -68,4 +69,5 @@ sha512sums="
 79e78339f5944e31adf04934f41fdbcdfe07f92e4a0658c86b3b2b5565d0a849f79461984677c4b1aea30ed5ee215400816025611a84ea47a265b2bee8bce62e  plasma-camera-26.08.3.tar.xz
 8a3ff9f94478864ceada300d6a6c7490c577e44574e2c5a733332b1524177fd129cbaddfdf7adce5110d1d25bf63ebd55fd063ca125c9dd21a0a6ef5499d1596  0001-Libcamera-0.8-support.patch
 431576bd64837f35922f78d0484ff7a30b70f2eabb8a91164758dfa897a65c3686bfddfbf3e62a0f83cb19bf1eccbd7303267750be47d90787191fc6fe3a1858  0002-converter-copy-each-row-out-before-converting-it.patch
+5dcfa05cdc2ef1c536d19568125017a4ae5d661f0b11fa595d4f6958459982b2fe7e264bbb02e70e928d665dcba3a8ecf5c9a1a8676fc943a1e3a69752b4a74f  0003-recording-send-each-frame-with-timestamps-of-its-own.patch
 "
