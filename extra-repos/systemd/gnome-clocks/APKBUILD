@@ -3,7 +3,7 @@ maintainer="Achill Gilgenast <achill@achill.org>"
 pkgname=gnome-clocks
 _pkgver=51.0
 pkgver=9999$_pkgver
-pkgrel=0
+pkgrel=1
 pkgdesc="Keep track of time"
 url="https://apps.gnome.org/Clocks"
 arch="all"
@@ -33,7 +33,6 @@ source="https://download.gnome.org/sources/gnome-clocks/${_pkgver%.*}/gnome-cloc
 	timerfd.patch
 	background.patch
 	feedbackd.patch
-	xdp-caps.conf
 	"
 builddir="$srcdir/$pkgname-$_pkgver"
 
@@ -48,9 +47,6 @@ check() {
 
 package() {
 	DESTDIR="$pkgdir" meson install --no-rebuild -C output
-
-	install -Dm644 "$srcdir"/xdp-caps.conf \
-		"$pkgdir"/usr/lib/systemd/user/xdg-desktop-portal.service.d/caps.conf
 }
 
 sha512sums="
@@ -58,5 +54,4 @@ ef99375f5d464ee0b4bf0c7385ffe54e88117338f64b9f0965077a9ed9ff6ef97173882c2822f9de
 860cd31e40f0a96da2f09f622a72fd27766e50119d5e9a0b6b792d075b9adfc1e9a89e50add21fc535effd9b2995ffcbc92f1baa2cb86b9563bbbae25b675432  timerfd.patch
 db74a0bf79139e5a7d891efd0a35c90a16a9c1b4f9b448d0aca094f497bd4a44755f5280f09b946f4c1c73e517f8cd82c08b1cdef883414559ff89a9c03c30db  background.patch
 aa919038195c28d91e5c70f07eda5cd9c8f4d4c46bff1a2238e4e575c40d64fa00520ddaba64e2cb26c1bfbfffdf8c930f70b0984e056691331da4c6b79d2d17  feedbackd.patch
-f376cca1248e1d9716c8878496b140e5d6871b5dc2b34d640884fa926dc30474e7ea40902bf9f72eef176d820d2b005dd32406168268a3d6074d0af37e5b69cd  xdp-caps.conf
 "
