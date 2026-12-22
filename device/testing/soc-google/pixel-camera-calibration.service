@@ -1,0 +1,20 @@
+[Unit]
+Description=Write this Pixel's factory lens calibration for libcamera
+Wants=dev-disk-by\x2dpartlabel-persist.device
+After=dev-disk-by\x2dpartlabel-persist.device local-fs.target
+Before=display-manager.service
+ConditionPathExists=/usr/share/libcamera/configuration.yaml
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/pixel-camera-calibration
+PrivateMounts=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+
+[Install]
+WantedBy=multi-user.target
