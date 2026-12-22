@@ -2,7 +2,7 @@ maintainer="Trijal Saha <trijalsaha2012@gmail.com>"
 pkgname=device-google-komodo
 pkgdesc="Google Pixel 9 Pro XL"
 pkgver=1
-pkgrel=13
+pkgrel=14
 url="https://postmarketos.org"
 license="MIT"
 arch="aarch64"
@@ -24,6 +24,7 @@ depends="
 	linux-postmarketos-zumapro
 	libcamera
 	libcamera-ipa
+	soc-google-camera-calibration
 	firmware-google-komodo-brcm_a0
 	firmware-google-komodo-brcm_b0
 	firmware-google-komodo-brcm_b1
@@ -189,5 +190,5 @@ ff68c58b04ebbfeaa342d84c7b6d2b5df928561880f730eddc4cc90d944730005baa17da2bf90c82
 fb981df1eb1a296c03835e5afe0ddc22d44d92b8844135471d5d0d843c79b7a95e3c42a1967283a8365e095af5034213c99c9dfecb8b7a88bb56c26daaac797c  gmobile-cutout.conf
 0da8b49e2ea613a926ad372125df22d9658386abe8e5e5f3190567d7747b7e6ed87accfa1e58b8934ad04b823550445ba4bf7445c9e348c5590639eef390d412  feedbackd-cirrus.rules
 adf71621c8d09ddf49a2b405bebd7f7b24e3743aa2bbacef4d71da83e9cebb0e6f284b181fde8f3ff4f12d0c4ff20d4ccaf9dc34429ab7ac2097b13ab95e92c4  feedbackd-theme.json
-0a130d8bb8b514880403e534bce1fa83ac0cf0b84d50b6c902f234068a2749930b8ea28494050791ae4196b282559bdbfd78e1f2c7d2fd63fa612eb31065535e  libcamera-configuration.yaml
+80365985bbb7f94983a87c36cac5f0c528900796c6b282898ce6d0b1038e29b63f623240f0510f43d870cc49d23d3a228bbe8ff56841a357867bb149573ca629  libcamera-configuration.yaml
 "

@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: CC0-1.0
+%YAML 1.1
+---
+version: 1
+configuration:
+  pipelines:
+    exynos-becore:
+      cameras:
+        # The rear ultrawide and wide, as one camera zooming across them.
+        # Focal lengths and centres are a komodo's factory calibration, whose
+        # lenses tokay shares -- pixel-camera-calibration puts each phone's
+        # own in /etc/libcamera at boot -- and the centres its principal
+        # points. The wide's sensitivity was measured on one indoor scene,
+        # each lens at its longest exposure and highest gain. The wide is the
+        # primary lens: its view is what the camera calls 1x, as Android does.
+        - lenses:
+            - id: /base/soc@0/usi@108900c0/i2c@10890000/camera@1a
+              focal_length: 1406.84
+              centre: [ 2028.19, 1518.28 ]
+            - id: /base/soc@0/usi@108c00c0/i2c@108c0000/camera@3d
+              focal_length: 2852.81
+              centre: [ 2044.85, 1537.71 ]
+              sensitivity: 0.34
+              primary: true

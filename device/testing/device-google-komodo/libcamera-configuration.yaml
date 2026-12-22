@@ -7,9 +7,11 @@ configuration:
     exynos-becore:
       cameras:
         # The rear ultrawide, wide and telephoto, as one camera zooming across
-        # them. Focal lengths are the factory calibration; centres are its
-        # principal points, the telephoto's moved 742 pixels for the tilt
-        # measured against the ultrawide (3.4 degrees). Sensitivities are
+        # them. Focal lengths and centres are one komodo's factory
+        # calibration -- pixel-camera-calibration puts each phone's own in
+        # /etc/libcamera at boot -- and the centres its principal points, the
+        # telephoto's moved 742 pixels for the tilt measured against the
+        # ultrawide (3.4 degrees). Sensitivities are
         # measured on one indoor scene, each lens at its longest exposure and
         # highest gain; the ultrawide's view held a lamp the others' did not,
         # so they read a little low. The wide is the primary lens: its view is
