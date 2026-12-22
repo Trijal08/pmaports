@@ -2,7 +2,7 @@ maintainer="Trijal Saha <trijalsaha2012@gmail.com>"
 pkgname=device-google-caiman
 pkgdesc="Google Pixel 9 Pro"
 pkgver=1
-pkgrel=11
+pkgrel=12
 url="https://postmarketos.org"
 license="MIT"
 arch="aarch64"
@@ -175,5 +175,5 @@ sha512sums="
 65dfcbed8fa924925b6a88e0f1ebc2025a8d8e3ccc4f7df2098afeab8fda9073ee8f61842b5772b3c03c3022ca1ac7ccf8e06f87e19c2059df33c503468cdb93  gmobile-cutout.conf
 0da8b49e2ea613a926ad372125df22d9658386abe8e5e5f3190567d7747b7e6ed87accfa1e58b8934ad04b823550445ba4bf7445c9e348c5590639eef390d412  feedbackd-cirrus.rules
 56f1b72947df8929afaee6692734575be5de952860a796df9f1220f265a882e331ff1eaedbad30690b76cd71fa434dfb90a20122d65bf1e9716bd13c20c6e88c  feedbackd-theme.json
-0a37415c3693d521eaa7ff91233ae0e5e3fcc547d3079a437ce13b6d0a8fd5828d86027c42c88013a58e66d07ffca98995966e26566d2f426f97b4750ac3cd48  libcamera-configuration.yaml
+c8b45a893d9aa54e69ba72c0cc45e6ff6d2b80cb739dc7e2e4afc352cb0b31ca3f6dbfe466f3ddb0b8c9d7827406ab1d538c83c911df8f4311350d692b81773c  libcamera-configuration.yaml
 "
