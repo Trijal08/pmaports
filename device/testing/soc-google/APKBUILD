@@ -2,7 +2,7 @@ maintainer="Trijal Saha <trijalsaha2012@gmail.com>"
 pkgname=soc-google
 pkgdesc="Common package for Google Tensor devices"
 pkgver=10
-pkgrel=1
+pkgrel=2
 url="https://postmarketos.org"
 license="BSD-3-Clause"
 arch="aarch64"
@@ -15,6 +15,8 @@ makedepends="
 subpackages="
 	$pkgname-gbootctl-systemd:gbootctl_systemd
 	$pkgname-gbootctl
+	$pkgname-camera-calibration-systemd:camera_calibration_systemd
+	$pkgname-camera-calibration:camera_calibration
 "
 
 _owner="Trijal08"
@@ -26,6 +28,9 @@ source="
 	pixel-boot-control.service
 	pixel-boot-control.timer
 	boot-control-slot-from-devinfo.patch
+	pixel-camera-calibration
+	pixel-camera-calibration.service
+	80-pixel-camera-calibration.preset
 "
 builddir="$srcdir/$_repository-$_commit"
 
@@ -66,10 +71,35 @@ gbootctl() {
 	mkdir -p "$subpkgdir"
 }
 
+# This unit's factory lens calibration, from the persist partition, into
+# libcamera's configuration: each rear lens's focal length and principal
+# point, which differ from one phone to the next. The device package
+# carries the model's numbers; this writes /etc/libcamera with the unit's.
+camera_calibration() {
+	pkgdesc="Use a Pixel's factory lens calibration in libcamera"
+	depends="python3"
+
+	install -Dm755 "$srcdir"/pixel-camera-calibration \
+		-t "$subpkgdir"/usr/bin
+}
+
+camera_calibration_systemd() {
+	pkgdesc="Systemd unit for pixel-camera-calibration"
+	install_if="$pkgname-camera-calibration=$pkgver-r$pkgrel systemd"
+
+	install -Dm644 "$srcdir"/pixel-camera-calibration.service \
+		-t "$subpkgdir"/usr/lib/systemd/system
+	install -Dm644 "$srcdir"/80-pixel-camera-calibration.preset \
+		-t "$subpkgdir"/usr/lib/systemd/system-preset
+}
+
 sha512sums="
 920baa91a4a1d6cb960e04758da4a2454bd461bed8ae0d01210e44473279258629c111b7fbba4596a35529b84a217de3327d3ef7cb107d921f496cb815ffea74  pixel-boot-control-f75cab4079b8317ebf525fa87f8caee8951eebf6.tar.gz
 3796869695a46adb556f4795cf7eaf2eb1821a884e49594587f50f0093e8245b70537ac19c315dd67b816bab4bd24f5b1cd81beac914cb7c4aaa9ef326178574  80-pixel-boot-control.preset
 b8f96633c00e0a9fa9b3b5140be48f5e08425bbe13e270ac3b7fe1a4499c1e6d50444ff552bc103e9292d4f7b9630f4934c759ec40f5ca816a536cf6f7296b42  pixel-boot-control.service
 07ef08a91152686c80505b67fe528b29c4deda4ec55c8d9c0e6bbadea08f2eebbc5f93d4ed15e79cf9cf1498d21454836f409cdd3207a426193bd7680ffe1ce2  pixel-boot-control.timer
 34e74cdc034a9418952a0c2df6387075110ad03b36442d89241131629d4635101166841c7c554d77182eae03f93dc78e62ad1e35e6c458f80a8ada03582c9953  boot-control-slot-from-devinfo.patch
+a964067bc395e0d9d65837b25f4e9bdb6b12ae6d214cec3dd344d287b4f34d5898e13da5f1f038de90bf77e5d631995da435a3149c7723470fa7db7f7e458e56  pixel-camera-calibration
+648ec07dd92f1af0f5b16828352db17b4b5339f0bac9937c3adfeaff07603be6f13622fec97c9da26618a7d0da9b081ac1835c1e9e222d4a115ec1bfde90ad95  pixel-camera-calibration.service
+48c3e70d4beb49dba7f5a031df4af085b585d358cac2be612e1d016c1f7070bffd2498007db928d7a58d3c36997f0bcaaa1d3371d8653ec3765660a0c6711075  80-pixel-camera-calibration.preset
 "
