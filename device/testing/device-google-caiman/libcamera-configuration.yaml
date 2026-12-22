@@ -10,22 +10,25 @@ configuration:
         # them. Focal lengths and centres are a komodo, whose lenses caiman shares's factory
         # calibration -- pixel-camera-calibration puts each phone's own in
         # /etc/libcamera at boot -- and the centres its principal points, the
-        # telephoto's moved 742 pixels for the tilt measured against the
+        # telephoto's moved 737 pixels for the tilt measured against the
         # ultrawide (3.4 degrees). Sensitivities are
         # measured on one indoor scene, each lens at its longest exposure and
         # highest gain; the ultrawide's view held a lamp the others' did not,
         # so they read a little low. The wide is the primary lens: its view is
         # what the camera calls 1x, as Android does.
+        # The ultrawide's distortion is the vendor's correction, fitted to
+        # the grid its camera stack loads into the GDC (0.5 pixels off it).
         - lenses:
             - id: /base/soc@0/usi@108900c0/i2c@10890000/camera@1a
-              focal_length: 1406.84
-              centre: [ 2028.19, 1518.28 ]
+              focal_length: 1453.70
+              centre: [ 2021.66, 1519.65 ]
+              distortion: [ -0.00239, -0.00591, 0, 0, 0.00055 ]
             - id: /base/soc@0/usi@108c00c0/i2c@108c0000/camera@3d
-              focal_length: 2852.81
-              centre: [ 2044.85, 1537.71 ]
+              focal_length: 2936.24
+              centre: [ 2044.29, 1537.36 ]
               sensitivity: 0.34
               primary: true
             - id: /base/soc@0/usi@108800c0/i2c@10880000/camera@33
-              focal_length: 12378.14
-              centre: [ 2008.47, 763.2 ]
+              focal_length: 13088.72
+              centre: [ 2015.55, 763.20 ]
               sensitivity: 0.49
