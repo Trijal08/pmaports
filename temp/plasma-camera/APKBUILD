@@ -8,7 +8,7 @@ maintainer="Bart Ribbers <bribbers@disroot.org>"
 pkgname=plasma-camera
 _pkgver=26.08.3
 pkgver=9999$_pkgver
-pkgrel=5
+pkgrel=6
 pkgdesc="Camera application for Plasma Mobile"
 # armhf blocked by qt6-qtdeclarative
 arch="all !armhf"
@@ -23,7 +23,7 @@ depends="
 	kirigami-addons
 	libcamera
 	qt6-qtmultimedia
-	qt6-qtmultimedia-ffmpeg>=99996.12.1-r3
+	qt6-qtmultimedia-ffmpeg
 	qt6-qtsensors
 	"
 makedepends="
