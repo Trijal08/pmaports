@@ -2,7 +2,7 @@ maintainer="Trijal Saha <trijalsaha2012@gmail.com>"
 pkgname=device-google-tokay
 pkgdesc="Google Pixel 9"
 pkgver=1
-pkgrel=10
+pkgrel=11
 url="https://postmarketos.org"
 license="MIT"
 arch="aarch64"
@@ -24,6 +24,7 @@ depends="
 	linux-postmarketos-zumapro
 	libcamera
 	libcamera-ipa
+	soc-google-camera-calibration
 	firmware-google-tokay-brcm_a0
 	firmware-google-tokay-brcm_b0
 	firmware-google-tokay-brcm_b1
@@ -75,6 +76,7 @@ source="
 	gmobile-cutout.conf
 	feedbackd-cirrus.rules
 	feedbackd-theme.json
+	libcamera-configuration.yaml
 "
 
 build() {
@@ -94,6 +96,12 @@ package() {
 	# shell; the tuning that depends on a shell is in the subpackage below.
 	install -Dm644 "$srcdir"/feedbackd-cirrus.rules \
 		"$pkgdir"/usr/lib/udev/rules.d/72-feedbackd-cirrus.rules
+
+	# The rear lenses as one camera that zooms across them: which sensors,
+	# and where each one looks. Where libcamera looks for a distribution's
+	# configuration, leaving /etc/libcamera to the user.
+	install -Dm644 "$srcdir"/libcamera-configuration.yaml \
+		"$pkgdir"/usr/share/libcamera/configuration.yaml
 }
 
 # Audio, the way the PinePhone's device package carries it: only pulled in once
@@ -167,4 +175,5 @@ sha512sums="
 59b3d0410cc7dc7cb2b3b411dadc1f52d116768c83b8fb787a858b72ec6a5120d31448c843dc70910e1d7101b60387f5ddc7699e3a1ede60bcad19fc98944ad8  gmobile-cutout.conf
 0da8b49e2ea613a926ad372125df22d9658386abe8e5e5f3190567d7747b7e6ed87accfa1e58b8934ad04b823550445ba4bf7445c9e348c5590639eef390d412  feedbackd-cirrus.rules
 351d36b1be7245d150817d9dcd9fd90b867c47a8bc37eeadd8439d9e39b55658c9cb7f4613c20c5723a688e1b007bccef05558ae10df1da3ffe14771aace6c7f  feedbackd-theme.json
+17d9321a5ed939065ddd563eed5f8b515189139c5dc8b97e470bbdad35da98fa04bce0300615dc8e5f791f47f0e3cde3b79e85b133f7986c40653b8ecb048f91  libcamera-configuration.yaml
 "
