@@ -33,22 +33,22 @@ _pmb_recommends="
 	cosmic-monitor
 	cosmic-osk
 	cosmic-player
-	cosmic-store
 	cosmic-sound-theme
+	cosmic-store
 	cosmic-term
 	cosmic-viewer
 	cups
 	firefox-esr
 	flatpak
-	gnome-keyring
 	gst-libav
 	gst-plugins-bad
 	gst-plugins-good
 	gst-plugins-rs-dav1d
 	gvfs-full
+	nura-artwork-wallpapers
+	oo7
 	papers
 	pinentry-gnome
-	nura-artwork-wallpapers
 	tuned-ppd
 "
 source="
