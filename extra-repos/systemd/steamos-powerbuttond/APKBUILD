@@ -2,14 +2,16 @@
 maintainer="Victoria Brekenfeld <github@drakulix.de>"
 pkgname=steamos-powerbuttond
 pkgver=4.2
-pkgrel=0
+pkgrel=1
 pkgdesc="Power button daemon"
 url="https://gitlab.steamos.cloud/holo/powerbuttond"
 arch="all"
 license="BSD-2-Clause"
 makedepends="libevdev-dev systemd-dev"
 subpackages="$pkgname-doc $pkgname-systemd $pkgname-udev"
-source="https://gitlab.steamos.cloud/holo/powerbuttond/-/archive/v$pkgver/powerbuttond-v$pkgver.tar.gz
+# source reuploaded due to 403 from anubis
+# https://gitlab.steamos.cloud/holo/powerbuttond/-/archive/v$pkgver/powerbuttond-v$pkgver.tar.gz
+source="https://dev.alpinelinux.org/~achill/powerbuttond-v$pkgver.tar.gz
 	0001-run-steam-from-PATH.patch
 	0002-Skip-processing-events-during-resume.patch
 	0003-bind-to-gamescope-session-plus.patch
