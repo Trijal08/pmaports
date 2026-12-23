@@ -106,6 +106,13 @@ ACTION=="add|change", SUBSYSTEM=="wwan", KERNEL=="wwan*at*", ENV{ID_MM_PORT_IGNO
 # hence the rmnet0-14 / rmnet15-29 split. The AT port follows stack 0.
 ACTION!="add|change|move|bind", GOTO="google_komodo_modem_end"
 SUBSYSTEM!="wwan|net", GOTO="google_komodo_modem_end"
+
+# The driver creates the network interface of the first PDP context only. Give it
+# the name that the plugin expects, and create the others. ModemManager would
+# take them for links that it has to create itself, so tell it that they are not.
+ACTION=="add", SUBSYSTEM=="net", DRIVERS=="s5xxx-modem", KERNEL=="wwan*", NAME="rmnet0", ENV{ID_MM_PHYSDEV_UID}="s5400-$id-stack0", RUN+="/usr/libexec/exynos-modem-links $id"
+SUBSYSTEM=="net", DRIVERS=="s5xxx-modem", ENV{ID_MM_PORT_WWAN_STATIC_LINK}="1"
+
 # ID_MM_SIT_ESCALATE_ATTACH_TO_IMS: may a 2253 on this stack's IMS PDN take the
 # modem-wide attach APN? Only stack 0 (Telus here).
 #

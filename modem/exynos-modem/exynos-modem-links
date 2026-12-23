@@ -1,0 +1,13 @@
+#!/bin/sh
+# Create the network interfaces for the PDP contexts 2 to 30 of the modem.
+# Called by udev when the driver has created the one of the first context.
+# Link ID n is the context n + 1, for which the ModemManager plugin uses rmnet<n>.
+
+for wwan in /sys/bus/pci/devices/"$1"/wwan/wwan*; do
+	[ -d "$wwan" ] || continue
+	for id in $(seq 1 29); do
+		ip link add dev "rmnet$id" parentdev "${wwan##*/}" \
+			type wwan linkid "$id"
+	done
+	break
+done
