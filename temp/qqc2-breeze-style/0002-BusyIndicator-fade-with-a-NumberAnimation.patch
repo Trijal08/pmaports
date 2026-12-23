@@ -1,0 +1,29 @@
+From: Trijal Saha <trijalsaha2012@gmail.com>
+Subject: [PATCH] BusyIndicator: fade with a NumberAnimation
+
+An Animator runs on the render thread and only ends once the window draws
+a frame. In a window that isn't exposed, behind a lock screen or with the
+screen off, it never does, and meanwhile Qt Quick ticks its counterpart on
+the GUI thread at the refresh rate.
+
+The fade of a busy indicator that stops then goes on for good. Plasma
+Mobile's network icon is one: whenever Wi-Fi reconnects while the phone is
+locked, plasmashell is left waking up 130 times a second.
+
+Use a NumberAnimation, which ends by itself. Fading takes a tenth of a
+second, so running it on the GUI thread makes no difference to the eye.
+
+---
+diff --git a/style/qtquickcontrols/BusyIndicator.qml b/style/qtquickcontrols/BusyIndicator.qml
+index 9b231e4..f6fc25a 100644
+--- a/style/qtquickcontrols/BusyIndicator.qml
++++ b/style/qtquickcontrols/BusyIndicator.qml
+@@ -46,7 +46,7 @@ T.BusyIndicator {
+         opacity: control.running ? 1 : 0
+         Behavior on opacity {
+             enabled: Kirigami.Units.shortDuration > 0
+-            OpacityAnimator {
++            NumberAnimation {
+                 id: opacityAnimator
+                 duration: Kirigami.Units.shortDuration
+                 easing.type: Easing.OutCubic
