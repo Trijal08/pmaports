@@ -1,7 +1,7 @@
 # Co-Maintainer: Achill Gilgenast (@achill) <achill@achill.org>
 maintainer="Aelin (@Aelin) <aelin@nura.eco>"
 pkgname=linux-postmarketos-lts
-pkgver=6.18.70
+pkgver=7.3.11
 pkgrel=0
 _kver=${pkgver%.*}
 pkgdesc="LTS Kernel"
@@ -56,17 +56,11 @@ replaces="linux-lts"
 # Nathan's fork, he does not have time to upstream them right now but would be
 # happy if someone else did:
 # https://lore.kernel.org/linuxppc-dev/aXs8sgAcci9FKKpx@luna/
-#
-# Patch #4 is a backport that makes ftrace work when built with Clang, which is
-# required for passing kconfigcheck.
 source="
 	linux-$_kver.tar.xz::https://cdn.kernel.org/pub/linux/kernel/v${pkgver%%.*}.x/linux-$_kver.tar.xz
 
 	0001-WIP-arch-powerpc-boot-Support-LLVM-1-in-wrapper-scri.patch
-	0002-WIP-arch-powerpc-boot-Use-z-notext-for-pseries-image.patch
-	0003-WIP-arch-powerpc-boot-Add-z-norelro.patch
-
-	0004-powerpc64-ftrace-fixes-clang-build-issues.patch
+	0002-WIP-arch-powerpc-boot-Add-z-norelro.patch
 
 	config-lts.aarch64
 	config-lts.armv7
@@ -100,7 +94,7 @@ prepare() {
 
 build() {
 	unset LDFLAGS
-	make ARCH="$_carch" LLVM=1 HOSTLDFLAGS="-fuse-ld=lld" \
+	make ARCH="$_carch" LLVM=1 \
 		KBUILD_BUILD_VERSION="$((pkgrel + 1 ))-$_flavor"
 }
 
@@ -126,16 +120,14 @@ package() {
 }
 
 sha512sums="
-94d474a46b7cb2a51b39def6043155f2ce483f542c225f633257900865a453a58420212e15999c93d897ddf6b258f3c11b2c3219f3d8d1976e823a84f773f87a  patch-6.18.70.patch.xz
-88599ffdec96d150c1feb9b261ba93bb0301a9d0e1ad6bef7aeab1f5372cbfc57d8b43c7e902bd8f76921d1dbd8189663c142ea869e51d0e2b483b150ee00fe0  linux-6.18.tar.xz
+e07eeb535217fa2d0848332c6ecd95d8e3959c2e6bf67eb38443c37700862621bfa92f29fd6d5ee28147f419b1a9c01d68f11bf7873dc3e2505fbe32f24def3f  patch-7.3.11.patch.xz
+14b99ea7cc2adc0798a183ac5f3e184587f2496c3b2d1d53b625574389891c69e8be375b5d03875fe859b09ac9314aa15da604087274ba815671135bd6a0e590  linux-7.3.tar.xz
 1f11df2480e9f691573283597160b4c806e492cdca4825f3acb3afb70bde43abfab487bcde1f5553b431a702a0039479d041b0ce7859970e706b5a51d2ad8fb0  0001-WIP-arch-powerpc-boot-Support-LLVM-1-in-wrapper-scri.patch
-26521a9c9ea769534095dc4e306babadc8bcbaf03d7faa523c377e41ba0f742ecd0490fa27791d895f729c3ae8845297dca59b4db2475e7f078e689c447430bc  0002-WIP-arch-powerpc-boot-Use-z-notext-for-pseries-image.patch
-302c20c85559fc9b3b2420ed25be1bfbb76c87f2a470e4141c32e9542cf1f5c6b3b5a7847231a3eaa0f6bc0e5942d0c1599e807175dcf5e63469704c3d6adde3  0003-WIP-arch-powerpc-boot-Add-z-norelro.patch
-166f9151618780afb269822d2b0c7580830fc47b20aa1ea08006a119a5234277fba5dbc2d0be469f3285bf8debd2dcfd078c2f92b206d1491620d94432c7b11b  0004-powerpc64-ftrace-fixes-clang-build-issues.patch
-429f87e2227ab0eb9a0ece5399d2c8c536df0a92f1c04c7f8853f25324e6c4a7cd4e393456d6e9c74230d34f718121f8aed53cb565783f87e4ff7869a0f05657  config-lts.aarch64
-dd8ea9ec8ac1b031b183da0d5ab0abdb84c4f64e92df9c9158f236cc4a1abd4b0af866cad09411a6fd202c018c5680044331fcd169b88d0a8ae7bfcffb4a7b70  config-lts.armv7
-e899d987c0904cd263ed8cc0f6feabf02428156e29e54ce550995d2b9bcee0019fff630b166cdf6d0a95dacb75b47802e7f78c19c2cd36880eea697281d81797  config-lts.loongarch64
-244bc7c0e87048b79744b3c83e88213dc9dc65e57c4b13add288de80f95a06c51c2e4529b76c063fe390328a656e0ce0ce2a6b82553e37b683a0ee662ede236c  config-lts.ppc64le
-4a8fdd7d037bac77ad7e1d216723492bbe30fff01c5315ed0eb47cc1b8eea2c884e21128a66aedefb18d54d6b4582a17c004b588c84100503a5ae6a83900db89  config-lts.riscv64
-a104852fdc2137ba3cf918e3454b0678df50d028510a0f7b6195a2396e7a2932c47dc4d9610d741ab7c6ec7e838007d98a4dc5770661cf27f32f8249fc714a69  config-lts.x86_64
+302c20c85559fc9b3b2420ed25be1bfbb76c87f2a470e4141c32e9542cf1f5c6b3b5a7847231a3eaa0f6bc0e5942d0c1599e807175dcf5e63469704c3d6adde3  0002-WIP-arch-powerpc-boot-Add-z-norelro.patch
+a3701f25d9ad71a4c9ee3e31d879330c40d84f906cf74210a7411589e8e2f14e43a9ddbdc062305263afa3627f84dcd9f223022827f34c38d6d2cf22477b55d9  config-lts.aarch64
+6ae9c507aaee4be44d760163951677335e4b4b9583b7e1134430e198a50728bd6bc2a20bdc1bff07b78c00083854f2a563141ce6451e30c5cef9a7043b95efbe  config-lts.armv7
+6d27e5e50bc4be53a240b03063067c83ef012a90528548ddc43b0bf05896832914ae40cdbe26e79db4c5adfe8e477acd1a1b9c6698c91db63972188a1374a47b  config-lts.loongarch64
+5cad5ef9aa606019a00d959975137a283de3a2c41c627b95c5c4aaa665bc1468254f8c5277daa5da991338985327741cd003232c2ed03f546d8e3d65dffa6d42  config-lts.ppc64le
+419f4bc9a7a7748d2edf454205f9de88043fc278986905602b4185f22f7b2acfb4d7ffa4737ee9876c159b4381ed66c91f212498348a3314fa2eadc3774d71b5  config-lts.riscv64
+4359957b5a852b7c16e6c85335a5b8be315c44ed1420ff5a4131d9d1e99b243f58ffbefa205d82331035a19fd12cee02e5f0f47b0e23247864a466f96ff1e224  config-lts.x86_64
 "
