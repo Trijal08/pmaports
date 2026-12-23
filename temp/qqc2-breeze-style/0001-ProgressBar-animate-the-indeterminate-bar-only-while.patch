@@ -1,0 +1,28 @@
+From: Trijal Saha <trijalsaha2012@gmail.com>
+Subject: [PATCH] ProgressBar: animate the indeterminate bar only while it shows
+
+The animation behind an indeterminate progress bar ran for as long as the
+bar existed, whether or not it was indeterminate or visible. While the
+window is on screen that goes unnoticed, but with the screen off Qt Quick
+falls back to a timer to drive animations, so every process with a
+progress bar anywhere in its scene keeps waking up at the refresh rate.
+
+On a phone running Plasma Mobile each notification card has a progress
+bar. With one notification waiting and the screen off, plasmashell and
+the lock screen each woke up 130 times a second and kept the biggest CPU
+core at up to 3 GHz. Now they wake up 3 times a second and not at all.
+
+---
+diff --git a/style/qtquickcontrols/ProgressBar.qml b/style/qtquickcontrols/ProgressBar.qml
+index 097da8d..a7e3d09 100644
+--- a/style/qtquickcontrols/ProgressBar.qml
++++ b/style/qtquickcontrols/ProgressBar.qml
+@@ -82,7 +82,7 @@ T.ProgressBar {
+                 to: 0
+                 duration: 3 * Kirigami.Units.veryLongDuration
+                 loops: Animation.Infinite
+-                running: true
++                running: indeterminateFill.visible
+             }
+         }
+     }
