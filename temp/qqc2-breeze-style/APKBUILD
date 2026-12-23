@@ -1,0 +1,62 @@
+# Forked from Alpine to stop hidden progress bars and busy indicators from
+# animating, which keeps phones busy with the screen off. Drop it once the
+# patches are upstream.
+maintainer="team/kde <bribbers@disroot.org>"
+pkgname=qqc2-breeze-style
+_pkgver=6.8.4
+pkgver=9999$_pkgver
+pkgrel=0
+pkgdesc="Breeze inspired QQC2 style"
+# armhf blocked by qt6-qtdeclarative
+arch="all !armhf"
+url="https://www.plasma-mobile.org/"
+license="LicenseRef-KDE-Accepted-LGPL AND LicenseRef-KFQF-Accepted-GPL"
+depends="kirigami"
+makedepends="
+	extra-cmake-modules
+	kconfig-dev
+	kconfigwidgets-dev
+	kguiaddons-dev
+	kiconthemes-dev
+	kirigami-dev
+	kquickcharts-dev
+	qt6-qtbase-dev
+	qt6-qtdeclarative-dev
+	qt6-qtdeclarative-private-dev
+	samurai
+	"
+subpackages="$pkgname-dev"
+
+case "$_pkgver" in
+	*.*.9*) _rel=unstable;;
+	*) _rel=stable;;
+esac
+
+_repo_url="https://invent.kde.org/plasma/qqc2-breeze-style.git"
+source="
+	https://download.kde.org/$_rel/plasma/$_pkgver/qqc2-breeze-style-$_pkgver.tar.xz
+	0001-ProgressBar-animate-the-indeterminate-bar-only-while.patch
+	0002-BusyIndicator-fade-with-a-NumberAnimation.patch
+	"
+builddir="$srcdir/qqc2-breeze-style-$_pkgver"
+options="!check" # No tests
+
+install_if="kirigami"
+
+build() {
+	cmake -B build -G Ninja \
+		-DCMAKE_BUILD_TYPE=RelWithDebInfo \
+		-DCMAKE_INSTALL_PREFIX=/usr \
+		-DCMAKE_INSTALL_LIBDIR=lib
+	cmake --build build
+}
+
+package() {
+	DESTDIR="$pkgdir" cmake --install build
+}
+
+sha512sums="
+aac44c70e91b76c7efdec3ce6b75faf2bfa6e1c4978ff797c4ae493ebb46d1885874643e09cf3ea309c294a4c0ceb04e255afae7aa249e00ed400b4886606281  qqc2-breeze-style-6.8.4.tar.xz
+ea2bc98513a839569d02dd23e13e14ea122e557a631ef48259e82adbcfcd61a3bf3e49b52bfdc1ccad09d0dd6e0afca1295ce9002f5fe71e27cfe1c18297a785  0001-ProgressBar-animate-the-indeterminate-bar-only-while.patch
+5713ad023447bba003ef44ddb85564f31e59399cf0550b5005683a4b3a4741b72b6eb609a6718c68024a8c4dba69cf475ac00e36b7fa9a81ca50c1a792dc1ca0  0002-BusyIndicator-fade-with-a-NumberAnimation.patch
+"
