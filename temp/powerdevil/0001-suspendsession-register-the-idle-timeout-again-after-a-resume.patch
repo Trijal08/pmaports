@@ -1,0 +1,46 @@
+From: Trijal Saha <97483939+Trijal08@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 23:00:00 -0500
+Subject: [PATCH] daemon/suspendsession: register the idle timeout again after a
+ resume
+
+After a resume the action simulates user activity, so that the idle time
+starts over and the system suspends again if nobody uses it. On Wayland
+KIdleTime's simulateUserActivity() is empty, and a timeout that has fired
+doesn't fire again until there was some activity. When something other than
+the user wakes the system up, it stays awake until somebody uses it.
+
+That is what most wakeups of a phone are, from the modem or the Wi-Fi. The
+display is turned off again because the DPMS action does register its timeout
+anew.
+
+Do the same here. Also forget the timeout when a profile is loaded that has
+none.
+---
+ daemon/actions/bundled/suspendsession.cpp | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+--- a/daemon/actions/bundled/suspendsession.cpp
++++ b/daemon/actions/bundled/suspendsession.cpp
+@@ -41,6 +41,14 @@
+         m_isAboutToSuspend = false;
+ 
+         KIdleTime::instance()->simulateUserActivity();
++
++        // KIdleTime can't simulate activity on Wayland, and the timeout that put us to sleep
++        // doesn't fire again until there is some. Without a new one, a wakeup that didn't come
++        // from the user would keep the system awake for good.
++        unregisterIdleTimeouts();
++        if (m_idleTime != 0s) {
++            registerIdleTimeout(m_idleTime);
++        }
+ 
+         PowerDevil::PolicyAgent::instance()->setupSystemdInhibition();
+ 
+@@ -137,6 +145,7 @@
+ {
+     m_sleepMode = static_cast<PowerDevil::SleepMode>(profileSettings.sleepMode());
+ 
++    m_idleTime = 0s;
+     if (profileSettings.autoSuspendAction() == qToUnderlying(PowerDevil::PowerButtonAction::NoAction)) {
+         return false;
+     }
