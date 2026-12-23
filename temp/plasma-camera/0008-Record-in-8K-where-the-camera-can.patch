@@ -1,0 +1,104 @@
+From: Trijal Saha <trijalsaha2012@gmail.com>
+Date: Wed, 23 Dec 2026 18:50:00 -0500
+Subject: [PATCH] Record in 8K where the camera can
+
+Offer 4320p as a resolution if the largest stream the camera has for video
+recording is that large.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+diff --color -ruN a/src/contents/ui/SettingsDialog.qml b/src/contents/ui/SettingsDialog.qml
+--- a/src/contents/ui/SettingsDialog.qml	2026-12-23 18:42:31.779498727 -0500
++++ b/src/contents/ui/SettingsDialog.qml	2026-12-23 18:42:31.773309200 -0500
+@@ -123,7 +123,8 @@
+                         { name: "1080p", value: PlasmaCameraManager.Resolution1080p },
+                         { name: "1440p", value: PlasmaCameraManager.Resolution1440p },
+                         { name: "2160p", value: PlasmaCameraManager.Resolution2160p },
+-                    ]
++                        { name: "4320p", value: PlasmaCameraManager.Resolution4320p },
++                    ].filter(resolution => resolution.value != PlasmaCameraManager.Resolution4320p || root.camera.maximumVideoSize.height >= 4320)
+ 
+                     delegate: QQC2.RadioDelegate {
+                         id: radioDelegate
+diff --color -ruN a/src/plasmacamera.cpp b/src/plasmacamera.cpp
+--- a/src/plasmacamera.cpp	2026-12-23 18:42:31.779543487 -0500
++++ b/src/plasmacamera.cpp	2026-12-23 18:42:31.773387491 -0500
+@@ -267,6 +267,11 @@
+     return m_settings.maxFrameRate();
+ }
+ 
++QSize PlasmaCamera::maximumVideoSize() const
++{
++    return m_maximumVideoSize;
++}
++
+ float PlasmaCamera::fps() const
+ {
+     return m_fps;
+@@ -644,6 +649,13 @@
+         qInfo() << "\t" << properties.idMap()->at(info.first)->name() << " " << info.second.toString();
+     }
+ 
++    m_maximumVideoSize = QSize();
++    if (const auto config = m_camera->generateConfiguration({libcamera::StreamRole::VideoRecording}); config && !config->empty()) {
++        const libcamera::StreamConfiguration &stream = config->at(0);
++        const libcamera::Size largest = stream.formats().range(stream.pixelFormat).max;
++        m_maximumVideoSize = QSize(static_cast<int>(largest.width), static_cast<int>(largest.height));
++    }
++
+     // Load camera controls into settings
+     // m_camera->controls() is constant through the lifetime of m_camera, so we don't need to reload.
+     m_settings.load(m_camera->controls());
+diff --color -ruN a/src/plasmacamera.h b/src/plasmacamera.h
+--- a/src/plasmacamera.h	2026-12-23 18:42:31.779572017 -0500
++++ b/src/plasmacamera.h	2026-12-23 18:42:31.773392681 -0500
+@@ -66,6 +66,7 @@
+     Q_PROPERTY(float zoom READ zoom WRITE setZoom NOTIFY settingsChanged)
+     Q_PROPERTY(float minimumZoom READ minimumZoom NOTIFY settingsChanged)
+     Q_PROPERTY(float maximumZoom READ maximumZoom NOTIFY settingsChanged)
++    Q_PROPERTY(QSize maximumVideoSize READ maximumVideoSize NOTIFY settingsChanged)
+     Q_PROPERTY(bool exposureValueAvailable READ exposureValueAvailable NOTIFY settingsChanged)
+     Q_PROPERTY(float exposureValue READ exposureValue WRITE setExposureValue RESET resetExposureValue NOTIFY settingsChanged)
+ 
+@@ -173,6 +174,8 @@
+     float fps() const;
+     // The most frames a second the camera can be asked for, or 0 if it cannot be asked
+     float maxFrameRate() const;
++    // The largest frames the camera records
++    QSize maximumVideoSize() const;
+     int softwareRotationDegrees() const;
+     bool mirrorOutput() const;
+ 
+@@ -295,6 +298,7 @@
+     // Whether the camera output should be mirrored
+     bool m_mirrorOutput = false;
+ 
++    QSize m_maximumVideoSize;
+     Settings m_settings;
+ 
+     // Whether the camera has been requested to be active (see state for the actual camera state).
+diff --color -ruN a/src/plasmacameramanager.cpp b/src/plasmacameramanager.cpp
+--- a/src/plasmacameramanager.cpp	2026-12-23 18:42:31.779613888 -0500
++++ b/src/plasmacameramanager.cpp	2026-12-23 18:42:31.773402301 -0500
+@@ -476,6 +476,8 @@
+         return {2560, 1440};
+     case Resolution2160p:
+         return {3840, 2160};
++    case Resolution4320p:
++        return {7680, 4320};
+     case ResolutionAuto:
+     case Resolution1080p:
+         break;
+diff --color -ruN a/src/plasmacameramanager.h b/src/plasmacameramanager.h
+--- a/src/plasmacameramanager.h	2026-12-23 18:42:31.779587237 -0500
++++ b/src/plasmacameramanager.h	2026-12-23 18:42:31.773397331 -0500
+@@ -91,7 +91,8 @@
+         Resolution720p = 2,
+         Resolution1080p = 3,
+         Resolution1440p = 4,
+-        Resolution2160p = 5
++        Resolution2160p = 5,
++        Resolution4320p = 6
+     };
+     Q_ENUM(Resolution)
+ 
