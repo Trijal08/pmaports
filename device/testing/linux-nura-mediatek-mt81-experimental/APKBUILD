@@ -1,7 +1,7 @@
 # Co-Maintainer: WeirdTreeThing <bradyn127@protonmail.com>
 maintainer="Ingo Reitz <9l@9lo.re>"
 pkgname=linux-nura-mediatek-mt81-experimental
-pkgver=7.3.0_git20261217
+pkgver=7.3.0_git20261223
 pkgrel=0
 pkgdesc="Experimental close to mainline kernel for very recent MediaTek Chromebooks"
 arch="aarch64"
@@ -42,7 +42,7 @@ _carch="arm64"
 
 # Source
 _config="config-$_flavor.$arch"
-_commit="b921b8b157388f317f91634c77e6a5c2c42e3fc5"
+_commit="ef3b3687e756122627e2ac1c7d81814c2a189872"
 source="
 	$pkgname-$_commit.tar.gz::https://codeberg.org/cabochon/linux/archive/$_commit.tar.gz
 	$_config
@@ -77,6 +77,6 @@ package() {
 }
 
 sha512sums="
-d2fe358fcd92286015554815bc3a34e56fc250256f3899b07ad683b6eb9d602daae2b5ce680f59cef472683ade57b3eabeb4b908fa6b258a0ee81c27e4c9401f  linux-nura-mediatek-mt81-experimental-b921b8b157388f317f91634c77e6a5c2c42e3fc5.tar.gz
-addfecefee83a6d893a632186be86af4cd399215ee23469f922b24f4e48ebe27c454ffd564f843d2ccd6fc2e060beed4f8a894c89de982ef2dd5bf8abca09f96  config-nura-mediatek-mt81-experimental.aarch64
+8faee2962fcf0456e111e910ef25f38cfcd552bace8ce2409dc73d16132831d250b3f540b81251f10a9a098cdf561efbac217406a0afdd40dfb1bcbbc5c583cc  linux-nura-mediatek-mt81-experimental-ef3b3687e756122627e2ac1c7d81814c2a189872.tar.gz
+63b34a397b65c37364321dc8d2516406beffda8e3ffb0e42dac09b73424475d6e5567d4a4a9378949918335445b048ca62a8f91fe58c1b27157bcd8643f67b5f  config-nura-mediatek-mt81-experimental.aarch64
 "
