@@ -19,8 +19,8 @@ bandwidth is left for encoding them.
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
 ---
 diff --color -ruN a/src/contents/ui/SettingsDialog.qml b/src/contents/ui/SettingsDialog.qml
---- a/src/contents/ui/SettingsDialog.qml	2026-12-23 16:25:37.000000000 -0500
-+++ b/src/contents/ui/SettingsDialog.qml	2026-12-23 18:42:31.779498727 -0500
+--- a/src/contents/ui/SettingsDialog.qml	2026-12-23 18:58:30.571021653 -0500
++++ b/src/contents/ui/SettingsDialog.qml	2026-12-23 18:58:30.571910581 -0500
 @@ -208,12 +208,11 @@
              ColumnLayout {
                  spacing: 0
@@ -56,8 +56,8 @@ diff --color -ruN a/src/contents/ui/SettingsDialog.qml b/src/contents/ui/Setting
                      }
                  }
 diff --color -ruN a/src/plasmacamera/settings.cpp b/src/plasmacamera/settings.cpp
---- a/src/plasmacamera/settings.cpp	2026-12-23 16:25:37.000000000 -0500
-+++ b/src/plasmacamera/settings.cpp	2026-12-23 18:42:31.774319989 -0500
+--- a/src/plasmacamera/settings.cpp	2026-12-23 18:58:30.571151524 -0500
++++ b/src/plasmacamera/settings.cpp	2026-12-23 18:58:30.571937862 -0500
 @@ -16,6 +16,7 @@
      m_zoomAvailable = false;
      m_minZoom = 1.0f;
@@ -66,7 +66,7 @@ diff --color -ruN a/src/plasmacamera/settings.cpp b/src/plasmacamera/settings.cp
  
      qDebug() << "Loading settings:";
      for (const auto &[controlId, controlInfo] : infoMap) {
-@@ -155,6 +156,24 @@
+@@ -155,6 +156,39 @@
      // TODO: implement the rest of the settings
  }
  
@@ -88,13 +88,28 @@ diff --color -ruN a/src/plasmacamera/settings.cpp b/src/plasmacamera/settings.cp
 +    return shortest > 0 ? 1000000.0f / shortest : 0.0f;
 +}
 +
++QList<int> Settings::frameRates(float maxFrameRate)
++{
++    QList<int> rates{24, 30};
++
++    // Those beyond, where the camera says it comes within a frame or two in a hundred of them
++    // at the size it streams, or up to 60 where it does not say
++    const float limit = maxFrameRate > 0.0f ? maxFrameRate : 60.0f;
++    for (const int rate : {60, 120, 240}) {
++        if (limit * 1.02f >= rate) {
++            rates.append(rate);
++        }
++    }
++    return rates;
++}
++
  // Zoom
  bool Settings::canSetZoom() const
  {
 diff --color -ruN a/src/plasmacamera/settings.h b/src/plasmacamera/settings.h
---- a/src/plasmacamera/settings.h	2026-12-23 16:25:37.000000000 -0500
-+++ b/src/plasmacamera/settings.h	2026-12-23 18:42:31.774324220 -0500
-@@ -55,6 +55,12 @@
+--- a/src/plasmacamera/settings.h	2026-12-23 18:58:30.571156184 -0500
++++ b/src/plasmacamera/settings.h	2026-12-23 18:58:30.571942332 -0500
+@@ -55,6 +55,14 @@
      float minZoom() const;
      float maxZoom() const;
  
@@ -103,11 +118,13 @@ diff --color -ruN a/src/plasmacamera/settings.h b/src/plasmacamera/settings.h
 +    // It depends on the size of the stream, so it changes as one is configured
 +    void setMaxFrameRate(float maxFrameRate);
 +    static float maxFrameRate(const libcamera::ControlInfoMap &infoMap);
++    // The rates to offer for recording, in ascending order, given the most the camera does
++    static QList<int> frameRates(float maxFrameRate);
 +
      bool canSetExposureValue() const;
      bool trySetExposureValue(float exposureValue);
      bool isSetExposureValue() const;
-@@ -162,6 +168,8 @@
+@@ -162,6 +170,8 @@
      float m_minZoom = 1.0f;
      float m_maxZoom = 1.0f;
  
@@ -117,8 +134,8 @@ diff --color -ruN a/src/plasmacamera/settings.h b/src/plasmacamera/settings.h
      float m_exposureValueMin = -2.0f;
      float m_exposureValueMax = 2.0f;
 diff --color -ruN a/src/plasmacamera/worker.cpp b/src/plasmacamera/worker.cpp
---- a/src/plasmacamera/worker.cpp	2026-12-23 16:25:37.000000000 -0500
-+++ b/src/plasmacamera/worker.cpp	2026-12-23 18:42:31.774328710 -0500
+--- a/src/plasmacamera/worker.cpp	2026-12-23 18:58:30.571160825 -0500
++++ b/src/plasmacamera/worker.cpp	2026-12-23 18:58:30.571946262 -0500
 @@ -5,6 +5,9 @@
  
  #include <QPointer>
@@ -138,7 +155,7 @@ diff --color -ruN a/src/plasmacamera/worker.cpp b/src/plasmacamera/worker.cpp
          setError(ret);
          return;
      }
-@@ -339,6 +342,23 @@
+@@ -339,6 +342,25 @@
      m_streamToken = std::make_shared<int>();
  }
  
@@ -148,8 +165,10 @@ diff --color -ruN a/src/plasmacamera/worker.cpp b/src/plasmacamera/worker.cpp
 +    const auto it = m_camera->controls().find(&libcamera::controls::FrameDurationLimits);
 +
 +    if (m_streamSize.isValid() && m_frameRate > 0 && it != m_camera->controls().end()) {
-+        // The same limit both ways, for a recording of a constant rate
-+        const int64_t duration = std::clamp(static_cast<int64_t>(std::lround(1000000.0 / m_frameRate)),
++        // The rate asked for, or the highest one offered at this size if that is less, and the same
++        // limit both ways for a recording of a constant rate
++        const float highest = Settings::frameRates(Settings::maxFrameRate(m_camera->controls())).last();
++        const int64_t duration = std::clamp(static_cast<int64_t>(std::lround(1000000.0 / std::min(m_frameRate, highest))),
 +                                            it->second.min().get<int64_t>(),
 +                                            it->second.max().get<int64_t>());
 +        const std::array<int64_t, 2> limits{duration, duration};
@@ -162,7 +181,7 @@ diff --color -ruN a/src/plasmacamera/worker.cpp b/src/plasmacamera/worker.cpp
  void Worker::stopViewFinder(bool release)
  {
      qDebug() << "stop view finder";
-@@ -541,6 +561,7 @@
+@@ -541,6 +563,7 @@
      }
  
      m_stream = m_config->at(0).stream();
@@ -170,7 +189,7 @@ diff --color -ruN a/src/plasmacamera/worker.cpp b/src/plasmacamera/worker.cpp
  
      ret = setFormat(QSize(static_cast<int>(streamConfig.size.width), static_cast<int>(streamConfig.size.height)),
                      streamConfig.pixelFormat,
-@@ -651,13 +672,19 @@
+@@ -651,13 +674,19 @@
      return 0;
  }
  
@@ -193,8 +212,8 @@ diff --color -ruN a/src/plasmacamera/worker.cpp b/src/plasmacamera/worker.cpp
      if (m_state == State::Running && m_camera) {
          setMode(CaptureMode::None);
 diff --color -ruN a/src/plasmacamera/worker.h b/src/plasmacamera/worker.h
---- a/src/plasmacamera/worker.h	2026-12-23 16:25:37.000000000 -0500
-+++ b/src/plasmacamera/worker.h	2026-12-23 18:42:31.774334160 -0500
+--- a/src/plasmacamera/worker.h	2026-12-23 18:58:30.571166195 -0500
++++ b/src/plasmacamera/worker.h	2026-12-23 18:58:30.571950742 -0500
 @@ -36,6 +36,7 @@
  Q_SIGNALS:
  	void ready();
@@ -236,8 +255,8 @@ diff --color -ruN a/src/plasmacamera/worker.h b/src/plasmacamera/worker.h
      // NV12 and NV21 frames go out as they are, for the viewfinder to convert on the GPU and the
      // recorder to encode directly; m_image is then only made while capturing a still
 diff --color -ruN a/src/plasmacamera.cpp b/src/plasmacamera.cpp
---- a/src/plasmacamera.cpp	2026-12-23 16:25:37.000000000 -0500
-+++ b/src/plasmacamera.cpp	2026-12-23 18:42:31.779543487 -0500
+--- a/src/plasmacamera.cpp	2026-12-23 18:58:30.571112854 -0500
++++ b/src/plasmacamera.cpp	2026-12-23 18:58:30.571969652 -0500
 @@ -55,6 +55,13 @@
          setBusy(false);
      });
@@ -275,8 +294,8 @@ diff --color -ruN a/src/plasmacamera.cpp b/src/plasmacamera.cpp
 +    QMetaObject::invokeMethod(m_cameraWorker, "setStream", Qt::QueuedConnection, Q_ARG(QSize, size), Q_ARG(float, fps));
  }
 diff --color -ruN a/src/plasmacamera.h b/src/plasmacamera.h
---- a/src/plasmacamera.h	2026-12-23 16:25:37.000000000 -0500
-+++ b/src/plasmacamera.h	2026-12-23 18:42:31.779572017 -0500
+--- a/src/plasmacamera.h	2026-12-23 18:58:30.571117864 -0500
++++ b/src/plasmacamera.h	2026-12-23 18:58:30.571977022 -0500
 @@ -171,6 +171,8 @@
      // Camera settings
      Settings settings() const;
@@ -298,8 +317,8 @@ diff --color -ruN a/src/plasmacamera.h b/src/plasmacamera.h
      // Focus
      void setAfWindow(const QSize &afWindow);
 diff --color -ruN a/src/plasmacameramanager.cpp b/src/plasmacameramanager.cpp
---- a/src/plasmacameramanager.cpp	2026-12-23 16:25:37.000000000 -0500
-+++ b/src/plasmacameramanager.cpp	2026-12-23 18:42:31.779613888 -0500
+--- a/src/plasmacameramanager.cpp	2026-12-23 18:58:30.571170245 -0500
++++ b/src/plasmacameramanager.cpp	2026-12-23 18:58:30.571987722 -0500
 @@ -339,6 +339,14 @@
          break;
      }
@@ -315,29 +334,19 @@ diff --color -ruN a/src/plasmacameramanager.cpp b/src/plasmacameramanager.cpp
      // Set the format on the recorder
      m_recorder->setMediaFormat(m_format);
  
-@@ -398,6 +406,21 @@
+@@ -398,6 +406,11 @@
      return true;
  }
  
 +QList<int> PlasmaCameraManager::videoFrameRates() const
 +{
-+    QList<int> rates{24, 30};
-+
-+    // Those beyond, where the camera says it comes within a frame or two in a hundred of them
-+    // at the size it streams, or up to 60 where it does not say
-+    const float maxFrameRate = m_settings.maxFrameRate() > 0.0f ? m_settings.maxFrameRate() : 60.0f;
-+    for (const int rate : {60, 120, 240}) {
-+        if (maxFrameRate * 1.02f >= rate) {
-+            rates.append(rate);
-+        }
-+    }
-+    return rates;
++    return Settings::frameRates(m_settings.maxFrameRate());
 +}
 +
  void PlasmaCameraManager::setVideoRecordingFps(const float fps)
  {
      if (m_videoRecordingFps == fps) {
-@@ -409,6 +432,7 @@
+@@ -409,6 +422,7 @@
      Q_EMIT videoRecordingFpsChanged(fps);
  
      updateRecorderSettings();
@@ -345,7 +354,7 @@ diff --color -ruN a/src/plasmacameramanager.cpp b/src/plasmacameramanager.cpp
  }
  
  void PlasmaCameraManager::setVideoResolution(Resolution resolution)
-@@ -441,11 +465,8 @@
+@@ -441,11 +455,8 @@
      updateStreamSize();
  }
  
@@ -358,7 +367,7 @@ diff --color -ruN a/src/plasmacameramanager.cpp b/src/plasmacameramanager.cpp
      switch (m_videoResolution) {
      case Resolution540p:
          return {960, 540};
-@@ -465,7 +486,8 @@
+@@ -465,7 +476,8 @@
  void PlasmaCameraManager::updateStreamSize()
  {
      if (m_plasmaCamera) {
@@ -368,7 +377,7 @@ diff --color -ruN a/src/plasmacameramanager.cpp b/src/plasmacameramanager.cpp
      }
  }
  
-@@ -501,7 +523,12 @@
+@@ -501,7 +513,12 @@
  
  void PlasmaCameraManager::setSettings(const Settings& settings)
  {
@@ -381,7 +390,7 @@ diff --color -ruN a/src/plasmacameramanager.cpp b/src/plasmacameramanager.cpp
  }
  
  void PlasmaCameraManager::setIsSavingVideo(bool isSavingVideo)
-@@ -547,7 +574,14 @@
+@@ -547,7 +564,14 @@
      frame.setMirrored(m_plasmaCamera->mirrorOutput());
  
      // Add to sink
@@ -398,8 +407,8 @@ diff --color -ruN a/src/plasmacameramanager.cpp b/src/plasmacameramanager.cpp
      // Set as video frame for video recording
      m_videoFrame = std::move(frame);
 diff --color -ruN a/src/plasmacameramanager.h b/src/plasmacameramanager.h
---- a/src/plasmacameramanager.h	2026-12-23 16:25:37.000000000 -0500
-+++ b/src/plasmacameramanager.h	2026-12-23 18:42:31.779587237 -0500
+--- a/src/plasmacameramanager.h	2026-12-23 18:58:30.571175705 -0500
++++ b/src/plasmacameramanager.h	2026-12-23 18:58:30.571983862 -0500
 @@ -42,6 +42,7 @@
      Q_PROPERTY(bool audioRecordingEnabled READ audioRecordingEnabled WRITE setAudioRecordingEnabled NOTIFY audioRecordingEnabledChanged)
      Q_PROPERTY(QAudioInput *audioInput READ audioInput WRITE setAudioInput NOTIFY audioInputChanged)

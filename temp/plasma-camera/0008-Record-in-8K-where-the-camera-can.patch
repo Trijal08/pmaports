@@ -8,8 +8,8 @@ recording is that large.
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
 ---
 diff --color -ruN a/src/contents/ui/SettingsDialog.qml b/src/contents/ui/SettingsDialog.qml
---- a/src/contents/ui/SettingsDialog.qml	2026-12-23 18:42:31.779498727 -0500
-+++ b/src/contents/ui/SettingsDialog.qml	2026-12-23 18:42:31.773309200 -0500
+--- a/src/contents/ui/SettingsDialog.qml	2026-12-23 18:58:30.577195169 -0500
++++ b/src/contents/ui/SettingsDialog.qml	2026-12-23 18:58:30.578064397 -0500
 @@ -123,7 +123,8 @@
                          { name: "1080p", value: PlasmaCameraManager.Resolution1080p },
                          { name: "1440p", value: PlasmaCameraManager.Resolution1440p },
@@ -21,8 +21,8 @@ diff --color -ruN a/src/contents/ui/SettingsDialog.qml b/src/contents/ui/Setting
                      delegate: QQC2.RadioDelegate {
                          id: radioDelegate
 diff --color -ruN a/src/plasmacamera.cpp b/src/plasmacamera.cpp
---- a/src/plasmacamera.cpp	2026-12-23 18:42:31.779543487 -0500
-+++ b/src/plasmacamera.cpp	2026-12-23 18:42:31.773387491 -0500
+--- a/src/plasmacamera.cpp	2026-12-23 18:58:30.577252120 -0500
++++ b/src/plasmacamera.cpp	2026-12-23 18:58:30.578143128 -0500
 @@ -267,6 +267,11 @@
      return m_settings.maxFrameRate();
  }
@@ -50,8 +50,8 @@ diff --color -ruN a/src/plasmacamera.cpp b/src/plasmacamera.cpp
      // m_camera->controls() is constant through the lifetime of m_camera, so we don't need to reload.
      m_settings.load(m_camera->controls());
 diff --color -ruN a/src/plasmacamera.h b/src/plasmacamera.h
---- a/src/plasmacamera.h	2026-12-23 18:42:31.779572017 -0500
-+++ b/src/plasmacamera.h	2026-12-23 18:42:31.773392681 -0500
+--- a/src/plasmacamera.h	2026-12-23 18:58:30.577258130 -0500
++++ b/src/plasmacamera.h	2026-12-23 18:58:30.578149358 -0500
 @@ -66,6 +66,7 @@
      Q_PROPERTY(float zoom READ zoom WRITE setZoom NOTIFY settingsChanged)
      Q_PROPERTY(float minimumZoom READ minimumZoom NOTIFY settingsChanged)
@@ -78,9 +78,9 @@ diff --color -ruN a/src/plasmacamera.h b/src/plasmacamera.h
  
      // Whether the camera has been requested to be active (see state for the actual camera state).
 diff --color -ruN a/src/plasmacameramanager.cpp b/src/plasmacameramanager.cpp
---- a/src/plasmacameramanager.cpp	2026-12-23 18:42:31.779613888 -0500
-+++ b/src/plasmacameramanager.cpp	2026-12-23 18:42:31.773402301 -0500
-@@ -476,6 +476,8 @@
+--- a/src/plasmacameramanager.cpp	2026-12-23 18:58:30.577266190 -0500
++++ b/src/plasmacameramanager.cpp	2026-12-23 18:58:30.578157268 -0500
+@@ -466,6 +466,8 @@
          return {2560, 1440};
      case Resolution2160p:
          return {3840, 2160};
@@ -90,8 +90,8 @@ diff --color -ruN a/src/plasmacameramanager.cpp b/src/plasmacameramanager.cpp
      case Resolution1080p:
          break;
 diff --color -ruN a/src/plasmacameramanager.h b/src/plasmacameramanager.h
---- a/src/plasmacameramanager.h	2026-12-23 18:42:31.779587237 -0500
-+++ b/src/plasmacameramanager.h	2026-12-23 18:42:31.773397331 -0500
+--- a/src/plasmacameramanager.h	2026-12-23 18:58:30.577262000 -0500
++++ b/src/plasmacameramanager.h	2026-12-23 18:58:30.578153128 -0500
 @@ -91,7 +91,8 @@
          Resolution720p = 2,
          Resolution1080p = 3,
