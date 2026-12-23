@@ -1,14 +1,15 @@
 #!/bin/sh
 # Universal single-stage initramfs hook for Google Caimito Modem Firmware
 #
-# Mounts the vendor modem partitions, then stages the three files the
+# Mounts the vendor modem partitions, then stages the files the
 # s5xxx_modem driver expects under fixed names.  The driver deliberately parses
 # nothing itself -- no CDT parse, no JSON, no gunzip, no tar builder -- so the
 # resolution, decompression and packing all happen here:
 #
-#   google/s5300/hwcfg.bin          52-byte digest of the resolved HW/RF ids
+#   google/s5300/handover.bin       identifiers of the board for the firmware
 #   google/s5300/rf_cfg.bin         this unit's RF_CFG image, decompressed
 #   google/s5300/replay_region.bin  replay archive packed from the live dds.bin
+#   google/s5300/kepler_config.bin  configuration of the GNSS receiver
 #
 # The replay archive carries an mtime and MAIN REJECTS A STALE ONE (it reaches
 # ONLINE and then self-disables a few seconds later without ever servicing the
@@ -45,7 +46,7 @@ put_le32() {
 }
 
 # ---------------------------------------------------------------------------
-# hwcfg.bin + rf_cfg.bin -- resolve this unit against the vendor config table
+# handover.bin + rf_cfg.bin -- resolve this unit against the vendor config table
 # ---------------------------------------------------------------------------
 # Two sources for the same identifiers, in preference order:
 #
@@ -127,22 +128,28 @@ if [ -n "$IDS" ] && [ -r "$JSON" ]; then
 		RF_FILE=${RF_FILE##*/}	# config_file is an absolute vendor path
 		echo "Modem: $IDS -> rfid=$RFID hwinfo=$HWINFO $RF_FILE"
 
-		# struct s5300_hwcfg: magic "S5HW", version, 11 identifiers.
+		# What the firmware wants to know about the board: version, project,
+		# revision, major, minor, modem SKU, modem hardware, 3 words for
+		# flags, RF sub-ID, RF configuration and 4 reserved words, of which
+		# the vendor's daemon uses three.
 		{
-			put_le32 $((0x57483553))	# magic "S5HW"
-			put_le32 1		# version
+			put_le32 1
 			put_le32 "$PLATFORM"
-			put_le32 "$HWINFO"	# revision
+			put_le32 "$HWINFO"
 			put_le32 "$MAJOR"
 			put_le32 "$MINOR"
 			put_le32 "$RF_SKU"
 			put_le32 "$MODEM_HW"
+			put_le32 0
+			put_le32 0
+			put_le32 0
 			put_le32 "$RF_SUB"
-			put_le32 "$RFID"	# rf_config
+			put_le32 "$RFID"
 			put_le32 "$PRODUCT"
 			put_le32 "$BOARD"
 			put_le32 "$VARIANT"
-		} > "$FW/hwcfg.bin"
+			put_le32 0
+		} > "$FW/handover.bin"
 
 		# config_file has no suffix but the partition ships RF_CFG_*.gz;
 		# the firmware loader only auto-decompresses xz/zstd, so normalise
@@ -212,6 +219,79 @@ if [ -r "$DDS" ]; then
 	fi
 else
 	echo "Modem: WARNING $DDS missing; replay_region.bin not staged"
+fi
+
+# ---------------------------------------------------------------------------
+# kepler_config.bin -- configuration of the GNSS receiver.  kepler.bin has a
+# default one, but the vendor's daemon loads its own with the settings of
+# /vendor/etc/gnss/gps.cfg.  Without them the receiver stays silent.  The block
+# starts at offset 4 of the image, and its first word is its size.
+# ---------------------------------------------------------------------------
+KEPLER="$FW/kepler.bin"
+KCFG="$FW/kepler_config.bin"
+
+le32() { printf '%d' "0x$(od -An -tx1 -j"$2" -N4 "$1" | awk '{ print $4 $3 $2 $1 }')"; }
+
+# set_cfg <offset> <bytes> <value>
+set_cfg() {
+	[ $(($1 + $2)) -le "$KSIZE" ] || return 0
+	put_le32 "$3" | dd of="$KCFG" bs=1 seek=$(($1)) count="$2" conv=notrunc 2>/dev/null
+}
+
+if [ -r "$KEPLER" ]; then
+	KSIZE=$(le32 "$KEPLER" 4)
+	dd if="$KEPLER" bs=1 skip=4 count="$KSIZE" of="$KCFG" 2>/dev/null
+
+	# Settings that differ between the daemon's defaults and the image
+	set_cfg 0x004 4 2500		# RefClkUncertainty
+	set_cfg 0x010 4 460800		# UartBaudRate
+	set_cfg 0x020 4 0x28242c22	# IspTestConfig
+	set_cfg 0x32c 2 100		# Codephase_bias_prenav
+	set_cfg 0x334 4 0		# RficResetGpio
+	set_cfg 0x33a 2 0		# dvfs_static_config
+	set_cfg 0x37c 1 0		# mems_accel_gyro_type
+
+	# Settings in gps.cfg
+	set_cfg 0x00c 4 0x80008001	# RF misc control
+	set_cfg 0x018 4 0x00020046	# aiding sources
+	case "$FW" in
+	*s5300)
+		set_cfg 0x01c 4 0x5	# MEMS data
+		set_cfg 0x20e 2 0x602f	# constellations
+		;;
+	*)
+		set_cfg 0x01c 4 0x25
+		set_cfg 0x20e 2 0x60ff
+		;;
+	esac
+	set_cfg 0x233 1 0x24		# reference clock control
+	set_cfg 0x23c 4 1		# scheduling
+	set_cfg 0x257 1 1		# DCXO crystal type
+	set_cfg 0x325 1 0		# mailbox disabled
+	set_cfg 0x340 4 200		# VDR high end distance
+	set_cfg 0x344 4 200		# VDR low end distance
+	set_cfg 0x348 4 20		# VDR high end time
+	set_cfg 0x34c 4 20		# VDR low end time
+	set_cfg 0x37d 1 2		# UBSAN
+	set_cfg 0x380 4 2		# NTN
+	set_cfg 0x384 4 0		# SPI option
+	set_cfg 0x38c 1 1		# timemark
+	set_cfg 0x3ba 1 1		# hibernate monitor
+	set_cfg 0x3bb 1 1		# custom navigation options
+	set_cfg 0x3bc 1 1		# CN0 filter mode
+
+	# SDL bypass and measurement corrections on, MTPL off
+	set_cfg 0x02c 4 $((($(le32 "$KCFG" 44) & ~0x2) | 0x401))
+
+	# Delays of the antenna paths, which are a calibration of the board
+	case "$(tr '\0' ' ' < /proc/device-tree/compatible)" in
+	*google,tokay*)  GPS=12368 BDS=164 L5=105888 ;;
+	*google,caiman*) GPS=12371 BDS=123 L5=105888 ;;
+	*)               GPS=12378 BDS=168 L5=105902 ;;
+	esac
+	set_cfg 0x29a 2 "$GPS"
+	set_cfg 0x30e 2 "$BDS"
+	set_cfg 0x31c 4 "$L5"
 fi
 
 echo "Modem setup complete. Proceeding to switch_root."
