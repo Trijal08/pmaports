@@ -1,10 +1,9 @@
 # Reference: <https://postmarketos.org/devicepkg>
-# Co-Maintainer: Alicja Michalska <ellyqw@mainlining.org>
 # Co-Maintainer: Ingo Reitz <9l@9lo.re>
-maintainer="Adam Thiede <me@adamthiede.com>"
+maintainer="Alicja Michalska <ellyqw@mainlining.org>"
 pkgname=device-google-oak
 pkgdesc="Google Oak Chromebooks"
-pkgver=14
+pkgver=15
 pkgrel=0
 url="https://postmarketos.org"
 license="MIT"

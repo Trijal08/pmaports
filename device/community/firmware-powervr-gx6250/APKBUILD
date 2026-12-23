@@ -1,7 +1,7 @@
-maintainer="Adam Thiede <me@adamthiede.com>"
+maintainer="Alicja Michalska <ellyqw@mainlining.org>"
 pkgname=firmware-powervr-gx6250
 pkgver=1.0.6976702
-pkgrel=0
+pkgrel=1
 pkgdesc="Firmware for PowerVR GX6250"
 url="https://gitlab.freedesktop.org/imagination/linux-firmware"
 arch="aarch64"
