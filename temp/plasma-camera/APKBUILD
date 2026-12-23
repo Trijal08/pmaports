@@ -8,7 +8,7 @@ maintainer="Bart Ribbers <bribbers@disroot.org>"
 pkgname=plasma-camera
 _pkgver=26.08.3
 pkgver=9999$_pkgver
-pkgrel=7
+pkgrel=8
 pkgdesc="Camera application for Plasma Mobile"
 # armhf blocked by qt6-qtdeclarative
 arch="all !armhf"
@@ -82,6 +82,6 @@ sha512sums="
 da5975e9d263accc88b791040f60bc3359ef2df1b214f8c3a685a156a7be6b27c0a555c7148b5929a68733c9b10d7ea5b7ba6157c32c20c4d958b833f153a8c0  0004-Record-from-the-camera-s-frames-as-they-come.patch
 eeefd07b40aee13c3561dc0a8e29f3e5c552b73609608d70ff16750f0e98fdf1d2da01f55ffe077360af07b1dc2453a0b1d8fa927afbaf89c32fd2ff5d1c0cab  0005-Leave-camera-frames-in-the-camera-s-dma-bufs.patch
 45846f54daebfa894b96d11ba102e90ead389938d4206dc606a170db74f1574aa937936e8ee02ce7979e9332894423c8f7fa44a8f9037d6dfa8ea32e1e45f67b  0006-Zoom-the-viewfinder-by-pinching-it.patch
-b24637080b85159119ef9722b6855cd981f2dbb29efce8a91205e40050d7eb65b2989be4322d83d1c3c50da6aed4f82eca15cdd186dc7598c9974394cc81fa94  0007-Record-at-the-frame-rate-chosen.patch
-5740de4396920cb70f330edd0f83349e19e4e33e7c5791d2e6e0d9b85f1813d2a053476c2ece0d4b227967de7c9915e85e42bb00254b4ec9f315da04d72584c1  0008-Record-in-8K-where-the-camera-can.patch
+c0f29dbaec087ccdb00afda27bdec85c77c320402188f3e06d4655fac7abc2eda335f2bdcad5759166a4367f03331c983e0abce2cf0f30d9a6835f7901bb4b38  0007-Record-at-the-frame-rate-chosen.patch
+7c2ab67ac7b8b50c73f15a3d4117df379f84ff50ac0eb67059089283c1f2721bee4f00143d62dbcc9e2db29ff9d9f92569f57f8e1c60079f183e57171c05bb71  0008-Record-in-8K-where-the-camera-can.patch
 "
