@@ -136,14 +136,12 @@ MSM_LCC_8960 = "m"
 CRYPTO_AES_NI_INTEL = "m"
 CRYPTO_DEV_CCP = "y"
 CRYPTO_DEV_CCP_DD = "y"
-["category:crypto"."<7.1.0"."x86_64"]
-CRYPTO_GHASH_CLMUL_NI_INTEL = "m"
 
 # ethernet controllers, etc.
 ["category:ethernet".">=0.0.0"."all"]
 BT_BNEP = "m"
 IGB = "m"
-["category:ethernet".">=7.0_rc1"."loongarch64"]
+["category:ethernet".">=0.0.0"."loongarch64"]
 DWMAC_MOTORCOMM = "y"
 
 # display controllers, bridges, panels, etc.
@@ -157,6 +155,9 @@ DRM_AST = "m"
 ["category:graphics".">=0.0.0"."x86_64"]
 FRAME_WARN = 4096
 ["category:graphics".">=0.0.0"."aarch64 armv7"]
+DRM_PANEL_SAMSUNG_S6E3FC2X01 = "m"
+DRM_PANEL_SAMSUNG_S6E8AA5X01_AMS561RA01 = "m"
+DRM_PANEL_SYNAPTICS_TDDI = "m"
 EXYNOS_IOMMU = "y"
 NOUVEAU_PLATFORM_DRIVER = "y"
 ["category:graphics".">=0.0.0"."aarch64"]
@@ -178,10 +179,6 @@ DRM_NOUVEAU_SIL164 = "m"
 DRM_XE = "m"
 ["category:graphics".">=0.0.0"."x86 x86_64"]
 DRM_I915 = "m"
-["category:graphics".">=6.19_rc1"."aarch64 armv7"]
-DRM_PANEL_SAMSUNG_S6E3FC2X01 = "m"
-DRM_PANEL_SAMSUNG_S6E8AA5X01_AMS561RA01 = "m"
-DRM_PANEL_SYNAPTICS_TDDI = "m"
 
 # input devices
 ["category:input".">=0.0.0"."all"]
@@ -245,7 +242,7 @@ SENSORS_SURFACE_TEMP = "m"
 SURFACE_AGGREGATOR = "m"
 SURFACE_AGGREGATOR_REGISTRY = "m"
 SWP_EMULATION = "y"
-["category:misc".">=7.2_rc1"."riscv64"]
+["category:misc".">=0.0.0"."riscv64"]
 SPACEMIT_K1_TSENSOR = "m"
 
 # useful ppc64le configs, taken from Alpine
@@ -336,14 +333,13 @@ RTW89 = "m"
 RTW89_8851BE = "m"
 RTW89_8851BU = "m"
 RTW89_8852AE = "m"
+RTW89_8852AU = "m"
 RTW89_8852BE = "m"
 RTW89_8852BTE = "m"
 RTW89_8852BU = "m"
 RTW89_8852CE = "m"
-RTW89_8922AE = "m"
-["category:network".">=6.19.0"."all"]
-RTW89_8852AU = "m"
 RTW89_8852CU = "m"
+RTW89_8922AE = "m"
 ["category:network"."<7.4_rc1"."all"]
 RTL8723BS = "m"
 ["category:network".">=7.4_rc1"."all"]
@@ -439,8 +435,6 @@ MFD_SL28CPLD = "m"
 QCOM_SPMI_RRADC = "m"
 REGULATOR_QCOM_LABIBB = "m"
 REGULATOR_S2DOS05 = "m"
-["category:power"."<6.19"."aarch64"]
-EC_LENOVO_YOGA_C630 = "m"
 ["category:power".">=0.0.0"."x86 x86_64"]
 ACPI_SBS = "m"
 I2C_PIIX4 = "m"
@@ -494,9 +488,8 @@ USB_ACM = "m"
 USB_SERIAL_CH341 = "m"
 USB_SERIAL_PL2303 = "m"
 ["category:usb".">=0.0.0"."riscv64"]
-USB_DWC3 = "y"
-["category:usb".">=7.0_rc1"."riscv64"]
 PHY_SPACEMIT_K1_USB2 = "y"
+USB_DWC3 = "y"
 
 # vhost acceleration
 ["category:vhost".">=0.0.0"."all"]
