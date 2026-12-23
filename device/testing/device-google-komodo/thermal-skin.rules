@@ -1,0 +1,4 @@
+# The skin zone's power_allocator integral term can only wind down below the
+# switch-on temperature, so it holds the CPUs and the GPU at their lowest speed
+# long after the phone has cooled. Regulate on the proportional term alone.
+ACTION=="add", SUBSYSTEM=="thermal", KERNEL=="thermal_zone*", ATTR{type}=="skin-thermal", ATTR{k_i}="0"
