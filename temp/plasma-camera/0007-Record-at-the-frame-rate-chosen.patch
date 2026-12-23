@@ -1,0 +1,445 @@
+From: Trijal Saha <trijalsaha2012@gmail.com>
+Date: Wed, 23 Dec 2026 18:50:00 -0500
+Subject: [PATCH] Record at the frame rate chosen
+
+The frame rate in the settings was never given to the camera, which
+streamed at whatever rate it starts at.
+
+Give it as FrameDurationLimits when the camera starts in video mode, both
+limits the same for a constant rate. Set it together with the size of the
+stream, so that changing both restarts the camera only once. Offer 120
+and 240 frames a second too, where the camera's limits reach them at the
+size chosen.
+
+H.264 ends at 4K at 60 frames a second, so record what is beyond that as
+H.265. And show no more than 60 frames a second in the viewfinder: when
+it draws all frames of a slow motion video, too little of the memory's
+bandwidth is left for encoding them.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+diff --color -ruN a/src/contents/ui/SettingsDialog.qml b/src/contents/ui/SettingsDialog.qml
+--- a/src/contents/ui/SettingsDialog.qml	2026-12-23 16:25:37.000000000 -0500
++++ b/src/contents/ui/SettingsDialog.qml	2026-12-23 18:42:31.779498727 -0500
+@@ -208,12 +208,11 @@
+             ColumnLayout {
+                 spacing: 0
+ 
++                // The rate it records at: the one chosen, or the most the camera does at this size
++                readonly property int frameRate: Math.min(root.cameraManager.videoRecordingFps, Math.max(...root.cameraManager.videoFrameRates))
++
+                 Repeater {
+-                    model: [
+-                        { name: "24 FPS", value: 24 },
+-                        { name: "30 FPS", value: 30 },
+-                        { name: "60 FPS", value: 60 },
+-                    ]
++                    model: root.cameraManager.videoFrameRates.map(rate => ({ name: i18n("%1 FPS", rate), value: rate }))
+ 
+                     delegate: QQC2.RadioDelegate {
+                         id: radioDelegate
+@@ -225,12 +224,10 @@
+                         bottomPadding: Kirigami.Units.smallSpacing * 2
+ 
+                         text: name
+-                        checked: value == root.cameraManager.videoRecordingFps
+-                        onCheckedChanged: {
+-                            if (checked) {
+-                                root.cameraManager.videoRecordingFps = radioDelegate.value;
+-                                checked = Qt.binding(() => (radioDelegate.value == root.cameraManager.videoRecordingFps));
+-                            }
++                        checked: value == parent.frameRate
++                        onClicked: {
++                            root.cameraManager.videoRecordingFps = radioDelegate.value;
++                            checked = Qt.binding(() => radioDelegate.value == parent.frameRate);
+                         }
+                     }
+                 }
+diff --color -ruN a/src/plasmacamera/settings.cpp b/src/plasmacamera/settings.cpp
+--- a/src/plasmacamera/settings.cpp	2026-12-23 16:25:37.000000000 -0500
++++ b/src/plasmacamera/settings.cpp	2026-12-23 18:42:31.774319989 -0500
+@@ -16,6 +16,7 @@
+     m_zoomAvailable = false;
+     m_minZoom = 1.0f;
+     m_maxZoom = 1.0f;
++    m_maxFrameRate = maxFrameRate(infoMap);
+ 
+     qDebug() << "Loading settings:";
+     for (const auto &[controlId, controlInfo] : infoMap) {
+@@ -155,6 +156,24 @@
+     // TODO: implement the rest of the settings
+ }
+ 
++float Settings::maxFrameRate() const
++{
++    return m_maxFrameRate;
++}
++
++void Settings::setMaxFrameRate(float maxFrameRate)
++{
++    m_maxFrameRate = maxFrameRate;
++}
++
++float Settings::maxFrameRate(const libcamera::ControlInfoMap &infoMap)
++{
++    const auto it = infoMap.find(&libcamera::controls::FrameDurationLimits);
++    const int64_t shortest = it != infoMap.end() ? it->second.min().get<int64_t>() : 0;
++
++    return shortest > 0 ? 1000000.0f / shortest : 0.0f;
++}
++
+ // Zoom
+ bool Settings::canSetZoom() const
+ {
+diff --color -ruN a/src/plasmacamera/settings.h b/src/plasmacamera/settings.h
+--- a/src/plasmacamera/settings.h	2026-12-23 16:25:37.000000000 -0500
++++ b/src/plasmacamera/settings.h	2026-12-23 18:42:31.774324220 -0500
+@@ -55,6 +55,12 @@
+     float minZoom() const;
+     float maxZoom() const;
+ 
++    // The most frames a second the camera can be asked for, or 0 if it cannot be asked
++    float maxFrameRate() const;
++    // It depends on the size of the stream, so it changes as one is configured
++    void setMaxFrameRate(float maxFrameRate);
++    static float maxFrameRate(const libcamera::ControlInfoMap &infoMap);
++
+     bool canSetExposureValue() const;
+     bool trySetExposureValue(float exposureValue);
+     bool isSetExposureValue() const;
+@@ -162,6 +168,8 @@
+     float m_minZoom = 1.0f;
+     float m_maxZoom = 1.0f;
+ 
++    float m_maxFrameRate = 0.0f;
++
+     float m_exposureValue = 0.0f; // set range to [-2, 2] with 0.25 steps
+     float m_exposureValueMin = -2.0f;
+     float m_exposureValueMax = 2.0f;
+diff --color -ruN a/src/plasmacamera/worker.cpp b/src/plasmacamera/worker.cpp
+--- a/src/plasmacamera/worker.cpp	2026-12-23 16:25:37.000000000 -0500
++++ b/src/plasmacamera/worker.cpp	2026-12-23 18:42:31.774328710 -0500
+@@ -5,6 +5,9 @@
+ 
+ #include <QPointer>
+ 
++#include <algorithm>
++#include <array>
++#include <cmath>
+ #include <cstring>
+ 
+ static const QMap<libcamera::PixelFormat, QImage::Format> NATIVE_FORMATS{
+@@ -323,7 +326,7 @@
+     m_camera->requestCompleted.connect(this, &Worker::requestComplete);
+ 
+     // Start camera
+-    if (int ret = m_camera->start(); ret < 0) {
++    if (int ret = startCamera(); ret < 0) {
+         setError(ret);
+         return;
+     }
+@@ -339,6 +342,23 @@
+     m_streamToken = std::make_shared<int>();
+ }
+ 
++int Worker::startCamera()
++{
++    libcamera::ControlList controls(m_camera->controls());
++    const auto it = m_camera->controls().find(&libcamera::controls::FrameDurationLimits);
++
++    if (m_streamSize.isValid() && m_frameRate > 0 && it != m_camera->controls().end()) {
++        // The same limit both ways, for a recording of a constant rate
++        const int64_t duration = std::clamp(static_cast<int64_t>(std::lround(1000000.0 / m_frameRate)),
++                                            it->second.min().get<int64_t>(),
++                                            it->second.max().get<int64_t>());
++        const std::array<int64_t, 2> limits{duration, duration};
++        controls.set(libcamera::controls::FrameDurationLimits, libcamera::Span<const int64_t, 2>(limits));
++    }
++
++    return m_camera->start(&controls);
++}
++
+ void Worker::stopViewFinder(bool release)
+ {
+     qDebug() << "stop view finder";
+@@ -541,6 +561,7 @@
+     }
+ 
+     m_stream = m_config->at(0).stream();
++    Q_EMIT maxFrameRateChanged(Settings::maxFrameRate(m_camera->controls()));
+ 
+     ret = setFormat(QSize(static_cast<int>(streamConfig.size.width), static_cast<int>(streamConfig.size.height)),
+                     streamConfig.pixelFormat,
+@@ -651,13 +672,19 @@
+     return 0;
+ }
+ 
+-void Worker::setStreamSize(const QSize &size)
++void Worker::setStream(const QSize &size, float fps)
+ {
+-    if (size == m_streamSize) {
++    if (size == m_streamSize && (fps == m_frameRate || !size.isValid())) {
++        m_frameRate = fps;
+         return;
+     }
+     m_streamSize = size;
++    m_frameRate = fps;
++    restartViewFinder();
++}
+ 
++void Worker::restartViewFinder()
++{
+     // Restart the stream with the new configuration, keeping the camera acquired
+     if (m_state == State::Running && m_camera) {
+         setMode(CaptureMode::None);
+diff --color -ruN a/src/plasmacamera/worker.h b/src/plasmacamera/worker.h
+--- a/src/plasmacamera/worker.h	2026-12-23 16:25:37.000000000 -0500
++++ b/src/plasmacamera/worker.h	2026-12-23 18:42:31.774334160 -0500
+@@ -36,6 +36,7 @@
+ Q_SIGNALS:
+ 	void ready();
+ 	void running();
++    void maxFrameRateChanged(float maxFrameRate); // of the stream just configured
+     void finished(); // Emit this signal to shut down this thread
+ 
+     // Error handling
+@@ -73,9 +74,11 @@
+     void setSettings(const Settings &settings);
+     /*!
+      * Stream at this size, with the video recording role, instead of the viewfinder default.
+-     * An invalid size returns to the viewfinder default. Restarts a running stream.
++     * An invalid size returns to the viewfinder default. The rate, in frames a second, goes with
++     * a valid size, as near as the camera comes to it; 0 leaves it to the camera.
++     * Restarts a running stream.
+      */
+-    void setStreamSize(const QSize &size);
++    void setStream(const QSize &size, float fps);
+ 
+ private Q_SLOTS:
+     void setError(int libcameraError);
+@@ -88,6 +91,9 @@
+     void processRequestDataAndEmit(); // triggered when libcamera processes the current data into a QImage and emits
+ 
+ private:
++    void restartViewFinder();
++    int startCamera();
++
+ 	enum class State
+ 	{
+         None, // Init
+@@ -146,6 +152,7 @@
+ 
+     QSize m_size;
+     QSize m_streamSize;
++    float m_frameRate = 0.0f;
+     unsigned int m_stride = 0;
+     // NV12 and NV21 frames go out as they are, for the viewfinder to convert on the GPU and the
+     // recorder to encode directly; m_image is then only made while capturing a still
+diff --color -ruN a/src/plasmacamera.cpp b/src/plasmacamera.cpp
+--- a/src/plasmacamera.cpp	2026-12-23 16:25:37.000000000 -0500
++++ b/src/plasmacamera.cpp	2026-12-23 18:42:31.779543487 -0500
+@@ -55,6 +55,13 @@
+         setBusy(false);
+     });
+ 
++    connect(m_cameraWorker, &Worker::maxFrameRateChanged, this, [this](float maxFrameRate) {
++        if (maxFrameRate != m_settings.maxFrameRate()) {
++            m_settings.setMaxFrameRate(maxFrameRate);
++            Q_EMIT settingsChanged(m_settings);
++        }
++    });
++
+     // resend frames that we received from the camera worker
+     connect(m_cameraWorker, &Worker::viewFinderFrame, this, &PlasmaCamera::viewFinderFrame);
+     connect(m_cameraWorker, &Worker::stillCaptureFrames, this, &PlasmaCamera::stillCaptureFrames);
+@@ -255,6 +262,11 @@
+     return m_settings;
+ }
+ 
++float PlasmaCamera::maxFrameRate() const
++{
++    return m_settings.maxFrameRate();
++}
++
+ float PlasmaCamera::fps() const
+ {
+     return m_fps;
+@@ -666,7 +678,7 @@
+     return true;
+ }
+ 
+-void PlasmaCamera::setStreamSize(const QSize &size)
++void PlasmaCamera::setStream(const QSize &size, float fps)
+ {
+-    QMetaObject::invokeMethod(m_cameraWorker, "setStreamSize", Qt::QueuedConnection, Q_ARG(QSize, size));
++    QMetaObject::invokeMethod(m_cameraWorker, "setStream", Qt::QueuedConnection, Q_ARG(QSize, size), Q_ARG(float, fps));
+ }
+diff --color -ruN a/src/plasmacamera.h b/src/plasmacamera.h
+--- a/src/plasmacamera.h	2026-12-23 16:25:37.000000000 -0500
++++ b/src/plasmacamera.h	2026-12-23 18:42:31.779572017 -0500
+@@ -171,6 +171,8 @@
+     // Camera settings
+     Settings settings() const;
+     float fps() const;
++    // The most frames a second the camera can be asked for, or 0 if it cannot be asked
++    float maxFrameRate() const;
+     int softwareRotationDegrees() const;
+     bool mirrorOutput() const;
+ 
+@@ -203,8 +205,8 @@
+     // Camera state
+     void setCameraDevice(const QString &cameraDeviceId);
+     void setCameraFormat(const QCameraFormat &cameraFormat);
+-    // Stream at this size for video recording; an invalid size returns to the viewfinder default
+-    void setStreamSize(const QSize &size);
++    // Stream at this size and frame rate for video recording; an invalid size returns to the viewfinder default
++    void setStream(const QSize &size, float fps);
+ 
+     // Focus
+     void setAfWindow(const QSize &afWindow);
+diff --color -ruN a/src/plasmacameramanager.cpp b/src/plasmacameramanager.cpp
+--- a/src/plasmacameramanager.cpp	2026-12-23 16:25:37.000000000 -0500
++++ b/src/plasmacameramanager.cpp	2026-12-23 18:42:31.779613888 -0500
+@@ -339,6 +339,14 @@
+         break;
+     }
+ 
++    // H.264 stops at 4K at 60 frames a second: beyond its level 5.2, players rarely decode it and
++    // encoders are slower at it than at H.265
++    constexpr float maxH264PixelRate = 4096 * 2160 * 60;
++    const QSize size = videoSize();
++    if (static_cast<float>(size.width() * size.height()) * m_videoRecordingFps > maxH264PixelRate) {
++        m_format.setVideoCodec(QMediaFormat::VideoCodec::H265);
++    }
++
+     // Set the format on the recorder
+     m_recorder->setMediaFormat(m_format);
+ 
+@@ -398,6 +406,21 @@
+     return true;
+ }
+ 
++QList<int> PlasmaCameraManager::videoFrameRates() const
++{
++    QList<int> rates{24, 30};
++
++    // Those beyond, where the camera says it comes within a frame or two in a hundred of them
++    // at the size it streams, or up to 60 where it does not say
++    const float maxFrameRate = m_settings.maxFrameRate() > 0.0f ? m_settings.maxFrameRate() : 60.0f;
++    for (const int rate : {60, 120, 240}) {
++        if (maxFrameRate * 1.02f >= rate) {
++            rates.append(rate);
++        }
++    }
++    return rates;
++}
++
+ void PlasmaCameraManager::setVideoRecordingFps(const float fps)
+ {
+     if (m_videoRecordingFps == fps) {
+@@ -409,6 +432,7 @@
+     Q_EMIT videoRecordingFpsChanged(fps);
+ 
+     updateRecorderSettings();
++    updateStreamSize();
+ }
+ 
+ void PlasmaCameraManager::setVideoResolution(Resolution resolution)
+@@ -441,11 +465,8 @@
+     updateStreamSize();
+ }
+ 
+-QSize PlasmaCameraManager::streamSize() const
++QSize PlasmaCameraManager::videoSize() const
+ {
+-    if (!m_videoMode) {
+-        return {};
+-    }
+     switch (m_videoResolution) {
+     case Resolution540p:
+         return {960, 540};
+@@ -465,7 +486,8 @@
+ void PlasmaCameraManager::updateStreamSize()
+ {
+     if (m_plasmaCamera) {
+-        m_plasmaCamera->setStreamSize(streamSize());
++        // An invalid size is the viewfinder's own
++        m_plasmaCamera->setStream(m_videoMode ? videoSize() : QSize(), m_videoRecordingFps);
+     }
+ }
+ 
+@@ -501,7 +523,12 @@
+ 
+ void PlasmaCameraManager::setSettings(const Settings& settings)
+ {
++    const bool ratesChanged = settings.maxFrameRate() != m_settings.maxFrameRate();
++
+     m_settings = settings;
++    if (ratesChanged) {
++        Q_EMIT videoFrameRatesChanged();
++    }
+ }
+ 
+ void PlasmaCameraManager::setIsSavingVideo(bool isSavingVideo)
+@@ -547,7 +574,14 @@
+     frame.setMirrored(m_plasmaCamera->mirrorOutput());
+ 
+     // Add to sink
+-    m_videoSink->setVideoFrame(frame);
++    // Show no more frames than are seen: a display and an encoder read each one from memory, and
++    // drawing all of those of a slow motion video leaves too little of that for encoding them
++    constexpr qint64 minViewfinderIntervalUs = 1000000 / 60;
++    const qint64 sinceShown = cameraFrame.timestamp() - m_lastViewfinderTime;
++    if (sinceShown < 0 || sinceShown > minViewfinderIntervalUs * 7 / 8) {
++        m_videoSink->setVideoFrame(frame);
++        m_lastViewfinderTime = cameraFrame.timestamp();
++    }
+ 
+     // Set as video frame for video recording
+     m_videoFrame = std::move(frame);
+diff --color -ruN a/src/plasmacameramanager.h b/src/plasmacameramanager.h
+--- a/src/plasmacameramanager.h	2026-12-23 16:25:37.000000000 -0500
++++ b/src/plasmacameramanager.h	2026-12-23 18:42:31.779587237 -0500
+@@ -42,6 +42,7 @@
+     Q_PROPERTY(bool audioRecordingEnabled READ audioRecordingEnabled WRITE setAudioRecordingEnabled NOTIFY audioRecordingEnabledChanged)
+     Q_PROPERTY(QAudioInput *audioInput READ audioInput WRITE setAudioInput NOTIFY audioInputChanged)
+     Q_PROPERTY(float videoRecordingFps READ videoRecordingFps WRITE setVideoRecordingFps NOTIFY videoRecordingFpsChanged)
++    Q_PROPERTY(QList<int> videoFrameRates READ videoFrameRates NOTIFY videoFrameRatesChanged)
+     Q_PROPERTY(Resolution videoResolution READ videoResolution WRITE setVideoResolution NOTIFY videoResolutionChanged)
+     // Whether the camera is in video mode: the camera then streams at the recording resolution
+     Q_PROPERTY(bool videoMode READ videoMode WRITE setVideoMode NOTIFY videoModeChanged)
+@@ -133,6 +134,7 @@
+     QMediaRecorder *recorder() const;
+     QAudioInput *audioInput() const;
+     float videoRecordingFps() const;
++    QList<int> videoFrameRates() const;
+     Resolution videoResolution() const;
+     VideoCodec videoCodec() const;
+ 
+@@ -169,6 +171,7 @@
+     void recorderChanged();
+     void audioInputChanged();
+     void videoRecordingFpsChanged(float fps);
++    void videoFrameRatesChanged();
+     void videoResolutionChanged();
+     void videoModeChanged();
+     void videoCodecChanged();
+@@ -218,8 +221,8 @@
+ 
+     // image processing
+     void processViewfinderFrame(const CameraFrame &frame);
+-    // The stream size the camera should use: the recording resolution in video mode, or invalid
+-    QSize streamSize() const;
++    // The size of the recording resolution
++    QSize videoSize() const;
+     void updateStreamSize();
+     void processCaptureImage(const QQueue<QImage> &frames);
+     void processVideoFrame(const CameraFrame &frame);
+@@ -276,6 +279,7 @@
+     QVideoSink *m_videoSink = nullptr;
+     qint64 m_recordingStartTime = -1; // timestamp of the first frame recorded
+     qint64 m_lastFrameTime = -1;
++    qint64 m_lastViewfinderTime = -1; // when the frame in the viewfinder was captured, in microseconds
+ 
+     QMediaCaptureSession m_session;
+     QMediaFormat m_format;
