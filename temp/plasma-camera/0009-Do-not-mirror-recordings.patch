@@ -1,0 +1,25 @@
+From: Trijal Saha <trijalsaha2012@gmail.com>
+Date: Wed, 23 Dec 2026 19:20:00 -0500
+Subject: [PATCH] Do not mirror recordings
+
+Videos of the front camera were tagged as both rotated and mirrored, which
+some players show upside down. Tag them with the rotation alone, and mirror
+only the viewfinder.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+diff --color -ruN a/src/plasmacameramanager.cpp b/src/plasmacameramanager.cpp
+--- a/src/plasmacameramanager.cpp	2026-12-23 19:11:16.328702796 -0500
++++ b/src/plasmacameramanager.cpp	2026-12-23 19:11:16.330031087 -0500
+@@ -689,8 +689,9 @@
+     }
+     m_lastFrameTime = timestamp;
+ 
+-    // The encoder takes the orientation from the format of the first frame
+-    QVideoFrame frame = cameraFrame.toVideoFrame(m_videoFrame.rotation(), m_videoFrame.mirrored());
++    // The encoder takes the orientation from the format of the first frame. Only the viewfinder is
++    // mirrored: some players turn a video that is to be both rotated and mirrored upside down
++    QVideoFrame frame = cameraFrame.toVideoFrame(m_videoFrame.rotation(), false);
+     frame.setStartTime(timestamp - m_recordingStartTime);
+ 
+     // The encoder takes a moment to start, longer than the recorder queues frames for at high
