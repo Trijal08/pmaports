@@ -5,7 +5,7 @@
 # driver deliberately parses nothing itself -- no CDT parse, no JSON, no gunzip,
 # no tar builder -- so the resolution, decompression and packing all happen here:
 #
-#   google/s5400/handover.bin       identifiers of the board for the firmware
+#   google/s5400/handover.bin       board identifiers, IMEIs and their signature
 #   google/s5400/rf_cfg.bin         this unit's RF_CFG image, decompressed
 #   google/s5400/replay_region.bin  replay archive packed from the live dds.bin
 #   google/s5400/kepler_config.bin  configuration of the GNSS receiver
@@ -23,18 +23,13 @@
 # baseband by a shared <date>-B-<number> tag and a mismatch misbehaves, so they
 # must move as one.
 #
-# The `modem/` level stays in the path deliberately: the driver loads the CP
-# image straight from the DT, which names it
-# "google/s5400/modem/images/default/modem.bin"
-# (zumapro-caimito-s5400.dtsi).  Keeping it means the package is a drop-in
-# replacement for the mount with no DT change -- and `default` is a symlink
-# inside the vendor image, so it survives extraction and no longer has to be
-# created by hand.
+# `default` is a symlink inside the vendor image, so it survives extraction and
+# does not have to be created by hand.
 #
 # The other three partitions stay mounted because what they carry is per-unit
 # and cannot be shipped: modem_userdata holds this unit's replay/dds.bin, and
-# efs and persist hold its calibration (the driver reads persist/modem/cpsha
-# directly).
+# efs and persist hold its calibration (modem/cpsha on persist signs
+# the IMEIs).
 set -e
 
 FW=/sysroot/lib/firmware/google/s5400
@@ -55,6 +50,28 @@ IMAGES="$FW/modem/images/default"
 JSON="$IMAGES/hardware_config.json"
 DDS="$FW/modem_userdata/replay/dds.bin"
 
+# The modem saves its settings at run time and expects them at the next boot.
+# Android saves them on these partitions, but exynos-modem does not write there,
+# it has its own copies.  The modem gets what was saved last.
+SAVED=/sysroot/var/lib/exynos-modem
+
+# saved_newer <copy> <original>: true if the copy is complete and the newest
+saved_newer() {
+	[ -f "$1" ] && [ -f "$2" ] && [ "$1" -nt "$2" ] &&
+		[ "$(wc -c < "$1")" -eq "$(wc -c < "$2")" ]
+}
+
+for nv in nv_normal.bin nv_protected.bin; do
+	if saved_newer "$SAVED/efs/$nv" "$FW/efs/$nv"; then
+		mount -o bind "$SAVED/efs/$nv" "$FW/efs/$nv" &&
+			echo "Modem: $nv as saved by exynos-modem"
+	fi
+done
+
+if [ -s "$SAVED/replay/dds.bin" ] && [ "$SAVED/replay/dds.bin" -nt "$DDS" ]; then
+	DDS="$SAVED/replay/dds.bin"
+fi
+
 # Emit a little-endian u32.  Build the escape string first, then print it --
 # command substitution would strip literal NUL bytes.
 put_le32() {
@@ -66,9 +83,67 @@ put_le32() {
 }
 
 # ---------------------------------------------------------------------------
+# IMEIs -- from the devinfo partition, which is where Google's bootloader takes
+# the ones in /chosen/config from.  So this works with any bootloader.
+# ---------------------------------------------------------------------------
+# devinfo_get <name>: print a string of the devinfo partition.
+#
+# It has records of a magic ("DIUS" if in use, "DIFR" if free), the length of
+# what follows the header, the length of the name, the name and the value.  Both
+# lengths are little endian and count the NUL that ends each string.
+devinfo_get() {
+	od -An -v -tu1 /dev/disk/by-partlabel/devinfo 2>/dev/null |
+	awk -v name="$1" '
+		{ for (i = 1; i <= NF; i++) b[n++] = $i }
+		function le32(o) {
+			return b[o] + 256 * (b[o + 1] + 256 * (b[o + 2] + 256 * b[o + 3]))
+		}
+		function str(o, len,	s) {
+			for (; len > 0 && b[o]; len--)
+				s = s sprintf("%c", b[o++])
+			return s
+		}
+		END {
+			for (o = 0; o + 12 < n; o++) {
+				# "DIUS"
+				if (b[o] != 68 || b[o + 1] != 73 ||
+				    b[o + 2] != 85 || b[o + 3] != 83)
+					continue
+				len = le32(o + 4)
+				klen = le32(o + 8)
+				if (klen > len || o + 12 + len > n)
+					continue
+				if (str(o + 12, klen) == name) {
+					print str(o + 12 + klen, len - klen)
+					exit
+				}
+				o += 11 + len
+			}
+		}'
+}
+
+# get_imei <1|2>
+get_imei() {
+	imei=$(devinfo_get "imei$1")
+	if [ -z "$imei" ] && [ -r "/proc/device-tree/chosen/config/imei$1" ]; then
+		imei=$(tr -d '\0' < "/proc/device-tree/chosen/config/imei$1")
+	fi
+	echo "$imei"
+}
+
+# put_str <size> <string>: emit a string, padded with NULs
+put_str() {
+	{ printf '%s' "$2"; cat /dev/zero; } | head -c "$1"
+}
+
+IMEI1=$(get_imei 1)
+IMEI2=$(get_imei 2)
+CPSHA=$(head -c 64 "$FW/persist/modem/cpsha" 2>/dev/null || true)
+
+# ---------------------------------------------------------------------------
 # handover.bin + rf_cfg.bin -- resolve this unit against the vendor config table
 # ---------------------------------------------------------------------------
-# Two sources for the same identifiers, in preference order:
+# Three sources for the same identifiers, in preference order:
 #
 #   /proc/device-tree/chosen/plat -- the decoded CDT exactly as the bootloader
 #   publishes it, one big-endian cell per identifier.  Preferred: it does not
@@ -82,7 +157,11 @@ put_le32() {
 #   comes up empty.  It is likewise empty when the running boot image carries
 #   no bootconfig section at all.
 #
-# The two name three fields differently; the driver's struct comments give the
+#   board_ids -- what one of the above gave on an earlier boot.  Both come from
+#   Google's bootloader, and one that is loaded after it (U-Boot, uniLoader)
+#   does not have to pass them on.  The identifiers never change.
+#
+# The first two name three fields differently; the driver's struct comments give the
 # mapping (rf_sku is the CDT's modem_sku, board is its stage).
 PLAT=/proc/device-tree/chosen/plat
 
@@ -99,7 +178,7 @@ if [ -r "$PLAT/platform" ]; then
 	IDS=chosen/plat
 else
 	CDT=$(sed -n 's/.*androidboot\.cdt_hwid = "0x\([0-9a-fA-F]*\)".*/\1/p' \
-		/proc/bootconfig 2>/dev/null)
+		/proc/bootconfig 2>/dev/null || true)
 	if [ -n "$CDT" ]; then
 		# androidboot.cdt_hwid packs fixed-width hex nibbles (vendor
 		# cbd scan_cdt_property_data); the trailing 8 are vestigial.
@@ -109,6 +188,17 @@ else
 		RF_SKU=$(h 17 18);   MODEM_HW=$(h 19 20); RF_SUB=$(h 21 24)
 		IDS=cdt_hwid
 	fi
+fi
+
+BOARD_IDS="$FW/board_ids"
+if [ -n "$IDS" ]; then
+	for v in PLATFORM PRODUCT BOARD VARIANT MAJOR MINOR RF_SKU MODEM_HW RF_SUB; do
+		eval "echo $v=\$$v"
+	done > "$BOARD_IDS.new"
+	mv "$BOARD_IDS.new" "$BOARD_IDS"
+elif [ -s "$BOARD_IDS" ]; then
+	. "$BOARD_IDS"
+	IDS=board_ids
 fi
 
 if [ -n "$IDS" ] && [ -r "$JSON" ]; then
@@ -151,7 +241,8 @@ if [ -n "$IDS" ] && [ -r "$JSON" ]; then
 		# What the firmware wants to know about the board: version, project,
 		# revision, major, minor, modem SKU, modem hardware, 3 words for
 		# flags, RF sub-ID, RF configuration and 4 reserved words, of which
-		# the vendor's daemon uses three.
+		# the vendor's daemon uses three.  Then both IMEIs, and their
+		# signature.
 		{
 			put_le32 1
 			put_le32 "$PLATFORM"
@@ -169,7 +260,20 @@ if [ -n "$IDS" ] && [ -r "$JSON" ]; then
 			put_le32 "$BOARD"
 			put_le32 "$VARIANT"
 			put_le32 0
-		} > "$FW/handover.bin"
+			put_str 16 "$IMEI1"
+			put_str 16 "$IMEI2"
+			put_str 65 "$CPSHA"
+		} > "$FW/handover.bin.new"
+
+		# Without all of it the modem does not work, so then rather keep
+		# what an earlier boot has made.
+		if [ "${#IMEI1}" -eq 15 ] && [ "${#CPSHA}" -eq 64 ] &&
+		   [ "$(wc -c < "$FW/handover.bin.new")" -eq 161 ]; then
+			mv "$FW/handover.bin.new" "$FW/handover.bin"
+		else
+			rm -f "$FW/handover.bin.new"
+			echo "Modem: WARNING no IMEI or cpsha; handover.bin not staged"
+		fi
 
 		# config_file has no suffix but the partition ships RF_CFG_*.gz;
 		# the firmware loader only auto-decompresses xz/zstd, so normalise
@@ -189,7 +293,7 @@ if [ -n "$IDS" ] && [ -r "$JSON" ]; then
 		echo "Modem: WARNING no config_table row matches this unit ($IDS)"
 	fi
 else
-	echo "Modem: WARNING no HW ids (bootconfig/chosen-plat) or hardware_config.json"
+	echo "Modem: WARNING no HW ids (chosen/plat, bootconfig, board_ids) or hardware_config.json"
 fi
 
 # ---------------------------------------------------------------------------

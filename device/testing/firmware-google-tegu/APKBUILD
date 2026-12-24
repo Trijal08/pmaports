@@ -1,7 +1,7 @@
 maintainer="Trijal Saha <trijalsaha2012@gmail.com>"
 pkgname=firmware-google-tegu
 pkgver=20260627
-pkgrel=5
+pkgrel=6
 pkgdesc="Firmware for Google Pixel 9a"
 subpackages="
 	$pkgname-brcm_a3
@@ -135,6 +135,6 @@ dsp() {
 }
 sha512sums="
 98daebd2f2f4177978dd96f014a426916c562fe51a2d2a5899f55a98441ac8a18340a70174d6b636757461ec245c32c192996ff69dc5a2e494aa895965c122f2  firmware-google-tegu-6840f69264a3191a3be83816b950ecec4c4d88f1.tar.gz
-8d167d0084211e10bb3b70772de35ca9b597d7b1f046a180af34db1266ea595d246fe33e0fbf7da6901679c3d5dbe152ecc58d62de4f71778a32beacc39e2e83  initramfs_setup_modemfw.sh
+c318c190cdacda3066d86f472f01b3881e359d80a0fce1deb0955c3fc62e669dd01be28b3bbab98eb7df70fb474d665a58bb9c4f7914dcac40addab5cc8f7ec2  initramfs_setup_modemfw.sh
 fc9efd3b47301e2bb9d1f6107c641d34269ee291b4e36c284663f2fd5abf66b6faecbb382d40dd69e1a1bcf9e920dd151a85ad6d2d1abeeb81ab225fc94558b1  initramfs_setup_serialnumber.sh
 "
