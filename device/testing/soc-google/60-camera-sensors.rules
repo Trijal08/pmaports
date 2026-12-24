@@ -1,0 +1,4 @@
+# An image sensor takes up to 150 ms to load its registers after a power-up.
+# Keep one that was just used powered for a while, so that a zoom back to its
+# lens does not leave a gap in a recording.
+ACTION!="remove", SUBSYSTEM=="i2c", DRIVER=="imx858|s5kgnk", ATTR{power/autosuspend_delay_ms}="10000"
