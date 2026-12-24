@@ -1,0 +1,274 @@
+From: Trijal Saha <trijalsaha2012@gmail.com>
+Date: Wed, 23 Dec 2026 19:40:00 -0500
+Subject: [PATCH] Follow the limits of the stream
+
+The range of the zoom was read once, when the camera was opened. A camera
+that zooms across several lenses may be left with some of them at high
+frame rates or large sizes, and the viewfinder then offered and showed a
+zoom that the camera did not have, such as 0.5x with its main lens.
+
+Read the range each time the camera starts, along with the highest frame
+rate, and keep the zoom inside it.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+diff --color -ruN a/src/plasmacamera/settings.cpp b/src/plasmacamera/settings.cpp
+--- a/src/plasmacamera/settings.cpp	2026-12-23 19:16:37.770183078 -0500
++++ b/src/plasmacamera/settings.cpp	2026-12-23 19:16:37.771093986 -0500
+@@ -10,13 +10,20 @@
+ 
+ Settings::~Settings() {}
+ 
++// The crop at 1x is the camera's default one: on a camera that zooms across several lenses, the main
++// one's view, with a wider lens below it
++static libcamera::Rectangle referenceCrop(const libcamera::ControlInfo &info)
++{
++    const auto full = info.max().get<libcamera::Rectangle>();
++    const auto reference = info.def().isNone() ? full : info.def().get<libcamera::Rectangle>();
++
++    return reference.width == 0 || reference.width > full.width ? full : reference;
++}
++
+ void Settings::load(const libcamera::ControlInfoMap &infoMap)
+ {
++    m_limits = limits(infoMap);
+     reset();
+-    m_zoomAvailable = false;
+-    m_minZoom = 1.0f;
+-    m_maxZoom = 1.0f;
+-    m_maxFrameRate = maxFrameRate(infoMap);
+ 
+     qDebug() << "Loading settings:";
+     for (const auto &[controlId, controlInfo] : infoMap) {
+@@ -33,24 +40,6 @@
+             m_aeEnable = m_aeEnableDefault;
+             break;
+ 
+-        case libcamera::controls::SCALER_CROP: {
+-            // 1x is the camera's default crop: on a camera that zooms across
+-            // several lenses, the main one's view, with a wider lens below it
+-            const auto full = controlInfo.max().get<libcamera::Rectangle>();
+-            const auto smallest = controlInfo.min().get<libcamera::Rectangle>();
+-            auto reference = controlInfo.def().isNone() ? full : controlInfo.def().get<libcamera::Rectangle>();
+-            if (reference.width == 0 || reference.width > full.width) {
+-                reference = full;
+-            }
+-            m_zoomAvailable = full.width > 0 && smallest.width > 0;
+-            if (m_zoomAvailable) {
+-                m_minZoom = static_cast<float>(reference.width) / full.width;
+-                m_maxZoom = std::max(m_minZoom, static_cast<float>(reference.width) / smallest.width);
+-                m_zoom = m_minZoom;
+-            }
+-            break;
+-        }
+-
+         // TODO: this value doesn't seem to be set by any camera tested, should we drop it?
+         case libcamera::controls::EXPOSURE_VALUE:
+             m_manualExposureValueAvailable = true;
+@@ -139,13 +128,15 @@
+     }
+ 
+     // The crop is worked out against the camera's current range, which is its configured mode's
+-    if (m_zoomAvailable) {
++    if (m_limits.zoomAvailable) {
+         const libcamera::ControlInfoMap *info = controlMap.infoMap();
+         const auto it = info ? info->find(&libcamera::controls::ScalerCrop) : libcamera::ControlInfoMap::const_iterator{};
+         if (info && it != info->end()) {
+             const auto full = it->second.max().get<libcamera::Rectangle>();
+-            const float scale = m_minZoom / m_zoom;
+-            const libcamera::Size size(static_cast<unsigned int>(full.width * scale), static_cast<unsigned int>(full.height * scale));
++            const libcamera::Rectangle reference = referenceCrop(it->second);
++            const libcamera::Size size = libcamera::Size(static_cast<unsigned int>(reference.width / m_zoom),
++                                                         static_cast<unsigned int>(reference.height / m_zoom))
++                                             .boundedTo(full.size());
+             const libcamera::Rectangle crop(full.x + static_cast<int>(full.width - size.width) / 2,
+                                            full.y + static_cast<int>(full.height - size.height) / 2,
+                                            size);
+@@ -158,20 +149,42 @@
+ 
+ float Settings::maxFrameRate() const
+ {
+-    return m_maxFrameRate;
++    return m_limits.maxFrameRate;
+ }
+ 
+-void Settings::setMaxFrameRate(float maxFrameRate)
++Settings::Limits Settings::limits(const libcamera::ControlInfoMap &infoMap)
+ {
+-    m_maxFrameRate = maxFrameRate;
++    Limits limits;
++
++    const auto duration = infoMap.find(&libcamera::controls::FrameDurationLimits);
++    const int64_t shortest = duration != infoMap.end() ? duration->second.min().get<int64_t>() : 0;
++    if (shortest > 0) {
++        limits.maxFrameRate = 1000000.0f / shortest;
++    }
++
++    const auto crop = infoMap.find(&libcamera::controls::ScalerCrop);
++    if (crop != infoMap.end()) {
++        const auto full = crop->second.max().get<libcamera::Rectangle>();
++        const auto smallest = crop->second.min().get<libcamera::Rectangle>();
++        const auto reference = static_cast<float>(referenceCrop(crop->second).width);
++        limits.zoomAvailable = full.width > 0 && smallest.width > 0;
++        if (limits.zoomAvailable) {
++            limits.minZoom = reference / full.width;
++            limits.maxZoom = std::max(limits.minZoom, reference / smallest.width);
++        }
++    }
++
++    return limits;
+ }
+ 
+-float Settings::maxFrameRate(const libcamera::ControlInfoMap &infoMap)
++bool Settings::setLimits(const Limits &limits)
+ {
+-    const auto it = infoMap.find(&libcamera::controls::FrameDurationLimits);
+-    const int64_t shortest = it != infoMap.end() ? it->second.min().get<int64_t>() : 0;
+-
+-    return shortest > 0 ? 1000000.0f / shortest : 0.0f;
++    if (limits == m_limits) {
++        return false;
++    }
++    m_limits = limits;
++    m_zoom = std::clamp(m_zoom, m_limits.minZoom, m_limits.maxZoom);
++    return true;
+ }
+ 
+ QList<int> Settings::frameRates(float maxFrameRate)
+@@ -192,15 +205,15 @@
+ // Zoom
+ bool Settings::canSetZoom() const
+ {
+-    return m_zoomAvailable;
++    return m_limits.zoomAvailable;
+ }
+ 
+ bool Settings::trySetZoom(const float zoom)
+ {
+-    if (!m_zoomAvailable) {
++    if (!m_limits.zoomAvailable) {
+         return false;
+     }
+-    m_zoom = std::clamp(zoom, m_minZoom, m_maxZoom);
++    m_zoom = std::clamp(zoom, m_limits.minZoom, m_limits.maxZoom);
+     return true;
+ }
+ 
+@@ -211,17 +224,17 @@
+ 
+ float Settings::minZoom() const
+ {
+-    return m_minZoom;
++    return m_limits.minZoom;
+ }
+ 
+ float Settings::maxZoom() const
+ {
+-    return m_maxZoom;
++    return m_limits.maxZoom;
+ }
+ 
+ void Settings::reset()
+ {
+-    m_zoom = m_minZoom;
++    m_zoom = m_limits.minZoom;
+     unSetAeEnable();
+     unSetExposureValue();
+     unSetAfWindow();
+diff --color -ruN a/src/plasmacamera/settings.h b/src/plasmacamera/settings.h
+--- a/src/plasmacamera/settings.h	2026-12-23 19:16:37.770188338 -0500
++++ b/src/plasmacamera/settings.h	2026-12-23 19:16:37.771098076 -0500
+@@ -55,11 +55,20 @@
+     float minZoom() const;
+     float maxZoom() const;
+ 
+-    // The most frames a second the camera can be asked for, or 0 if it cannot be asked
++    // What the camera can be asked for, which depends on the stream and changes as one starts
++    struct Limits {
++        float maxFrameRate = 0.0f; // the most frames a second, or 0 if it cannot be asked
++        bool zoomAvailable = false;
++        float minZoom = 1.0f;
++        float maxZoom = 1.0f;
++
++        bool operator==(const Limits &other) const = default;
++    };
++    static Limits limits(const libcamera::ControlInfoMap &infoMap);
++    // Take these limits, keeping the zoom as far as they allow. Returns whether they are new.
++    bool setLimits(const Limits &limits);
++
+     float maxFrameRate() const;
+-    // It depends on the size of the stream, so it changes as one is configured
+-    void setMaxFrameRate(float maxFrameRate);
+-    static float maxFrameRate(const libcamera::ControlInfoMap &infoMap);
+     // The rates to offer for recording, in ascending order, given the most the camera does
+     static QList<int> frameRates(float maxFrameRate);
+ 
+@@ -165,12 +174,8 @@
+     bool m_aeEnableUseDefault = true;
+     bool m_aeEnableAvailable = false;
+ 
+-    bool m_zoomAvailable = false;
+     float m_zoom = 1.0f;
+-    float m_minZoom = 1.0f;
+-    float m_maxZoom = 1.0f;
+-
+-    float m_maxFrameRate = 0.0f;
++    Limits m_limits;
+ 
+     float m_exposureValue = 0.0f; // set range to [-2, 2] with 0.25 steps
+     float m_exposureValueMin = -2.0f;
+diff --color -ruN a/src/plasmacamera/worker.cpp b/src/plasmacamera/worker.cpp
+--- a/src/plasmacamera/worker.cpp	2026-12-23 19:16:37.770192648 -0500
++++ b/src/plasmacamera/worker.cpp	2026-12-23 19:16:37.771101436 -0500
+@@ -330,6 +330,7 @@
+         setError(ret);
+         return;
+     }
++    Q_EMIT limitsChanged(Settings::limits(m_camera->controls()));
+ 
+     // Add all requests
+     for (std::unique_ptr<libcamera::Request> &request : m_requests) {
+@@ -350,7 +351,7 @@
+     if (m_streamSize.isValid() && m_frameRate > 0 && it != m_camera->controls().end()) {
+         // The rate asked for, or the highest one offered at this size if that is less, and the same
+         // limit both ways for a recording of a constant rate
+-        const float highest = Settings::frameRates(Settings::maxFrameRate(m_camera->controls())).last();
++        const float highest = Settings::frameRates(Settings::limits(m_camera->controls()).maxFrameRate).last();
+         const int64_t duration = std::clamp(static_cast<int64_t>(std::lround(1000000.0 / std::min(m_frameRate, highest))),
+                                             it->second.min().get<int64_t>(),
+                                             it->second.max().get<int64_t>());
+@@ -563,7 +564,6 @@
+     }
+ 
+     m_stream = m_config->at(0).stream();
+-    Q_EMIT maxFrameRateChanged(Settings::maxFrameRate(m_camera->controls()));
+ 
+     ret = setFormat(QSize(static_cast<int>(streamConfig.size.width), static_cast<int>(streamConfig.size.height)),
+                     streamConfig.pixelFormat,
+diff --color -ruN a/src/plasmacamera/worker.h b/src/plasmacamera/worker.h
+--- a/src/plasmacamera/worker.h	2026-12-23 19:16:37.770198838 -0500
++++ b/src/plasmacamera/worker.h	2026-12-23 19:16:37.771106076 -0500
+@@ -36,7 +36,7 @@
+ Q_SIGNALS:
+ 	void ready();
+ 	void running();
+-    void maxFrameRateChanged(float maxFrameRate); // of the stream just configured
++    void limitsChanged(const Settings::Limits &limits); // to those of the stream just started
+     void finished(); // Emit this signal to shut down this thread
+ 
+     // Error handling
+diff --color -ruN a/src/plasmacamera.cpp b/src/plasmacamera.cpp
+--- a/src/plasmacamera.cpp	2026-12-23 19:16:37.770215668 -0500
++++ b/src/plasmacamera.cpp	2026-12-23 19:16:37.771123806 -0500
+@@ -55,9 +55,8 @@
+         setBusy(false);
+     });
+ 
+-    connect(m_cameraWorker, &Worker::maxFrameRateChanged, this, [this](float maxFrameRate) {
+-        if (maxFrameRate != m_settings.maxFrameRate()) {
+-            m_settings.setMaxFrameRate(maxFrameRate);
++    connect(m_cameraWorker, &Worker::limitsChanged, this, [this](const Settings::Limits &limits) {
++        if (m_settings.setLimits(limits)) {
+             Q_EMIT settingsChanged(m_settings);
+         }
+     });
