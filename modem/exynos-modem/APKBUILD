@@ -3,7 +3,7 @@
 # Maintainer: Steffen Deusch <steffen@deusch.me>
 pkgname="exynos-modem"
 pkgver=0.1.0_git20261224
-pkgrel=0
+pkgrel=1
 pkgdesc="Userspace daemon for the Exynos S5300/S5400 modem vendor channels"
 url="https://github.com/Trijal08/exynos-modem"
 arch="aarch64"
@@ -27,7 +27,7 @@ subpackages="
 "
 options="net"
 
-_commit="26298d28fd30a9dc9daa2075971e416cb79de387"
+_commit="6ce630077468e55bb182a70c9e38afba33dedef9"
 source="
 	$pkgname-$_commit.tar.gz::$url/archive/$_commit.tar.gz
 	caimito-modem-setup.sh
@@ -121,9 +121,8 @@ polkit() {
 
 gnss() {
 	pkgdesc="KEPLER GNSS daemon serving NMEA for geoclue"
-	# The receiver is codeloaded by the modem driver and reached over the SPI
-	# node that CONFIG_GNSS_KEPLER binds, so neither gnss-codeload nor any
-	# vendor helper is involved here. gpsd comes along because the unit below
+	# The kernel has the modem boot the receiver when the daemon opens it, so
+	# no vendor helper is involved here. gpsd comes along because the unit below
 	# is the systemd side Alpine's OpenRC-only package does not ship.
 	depends="$pkgname=$pkgver-r$pkgrel gpsd"
 
@@ -187,17 +186,17 @@ libsamsung_sit_ffi() {
 }
 
 sha512sums="
-90a21aa32a8a2c05aefe35762f5cd2283d30325e8bc606f5b1e1548e352c8c4f048175525b88a4e451de907da7efe540e7dee52a1d2ddb3748d7463549ca3653  exynos-modem-26298d28fd30a9dc9daa2075971e416cb79de387.tar.gz
+da0ca56549402ed1bf679fbb685e432b313e9598f5a82f2691dfe3913d8b23fd52e3f412b51f4a6df76dfb60593f272ceed2db00742d55f3cf5c720229a7164a  exynos-modem-6ce630077468e55bb182a70c9e38afba33dedef9.tar.gz
 f070053787151f1bff4f8b9dc107145b5bba6ba20ad73cb34286219129155cd0c923a1b0ccf2968ad8ddc6848a221fc03f568b43278b262f7cfe57c2558ebc84  caimito-modem-setup.sh
 582179f103fd22da80aa72071f3c8e6936017560f855fedb07b7715aeac9d9accd2c74d80ecbabf17728ca73e5f75fef030e987cc77a922ee4fce759b6c82d97  pixel-modem-stage.service
-872284e112edf8f7d834b91e6c82e2bc6bfa04119daf04af568c2aaef7defe17ac2ef92ca075938aa6159115ab709551554136f738b4ad3d6f2a389ec109cbe9  exynos-modem.service
+89c66945e9b5e03c7c652843426d6c58be764f4d4929b01c572d7f8f9313fb3f18cacd1dea00a41cb9c7bff16c75b0a650702a103ee4552c60da62d9af672899  exynos-modem.service
 afdba8af1f0e3bb4634c229e5ce51d796468a42f7d032347eef074b9a2ef8b86ceda18dd8b6b4b87f795e6f340c6ba2256bddf084b6ef6d4fb9faa5fae11dc61  sit-proxy.service
 c54aca68810c26572b4575177b6210404d501381de0de29b25ec3601f93192c31ebf374b22f30be9bbbc0e6fc9be40e34423bd57277a31886ad07dcbc57f84cb  99-google-komodo-modem.rules
 0afaf21b23f948cbed88b8f81aa7943627ef1193761cceb7767745693c87d97c44c2bde32104d80233c56a5d1f474aff1c2ef528aa81564d0b4ac31b6178a516  exynos-modem-links
-52125d791b4b636d56cea3428f43703d6bfeac3ab709a39336088bac834f11ad4b70b63772b89d33f92b674f9dcd29c4407c0b3de0bd8a33ad4863b94334f96a  kepler-gnssd.service
+cfd518311de1af1d424f830ea03fdc431903219dabcbbd56d33063b1183cf9bcf276fe377155987c1da7deb1d88837d46a0b0d56d7d70036cba237d599d54574  kepler-gnssd.service
 77d735417cfbc5a8f6c1ebd8c87250c5613bcf38e507d89be69e47fc2608e9e2e42f3ed7e69ba8c1a0f948b62ca51f6fc45df97f4dce22b00d5912ab0e4c2498  kepler-gnssd.sleep
 ab41e4071a2791d0699d3c5d7fa00f87ff919e94c5bd24339b63d81e31aa9b528616fa5df469592ade03016004ca5669b3fa091b05bb296cbb6cc423b2759db1  gpsd.service
 8f366cc98955472c908fbb042d8d3fb42019545b2a6c473d679d3078c17ba4de68ff6d9cb78e0494422a10bcf21ef9b05d98e4beac71509ee6a6a560e502f464  20-kepler-gnssd.conf
 4fa00aa444030f94089b6ecbbe62e9b48e85e39f1fda723df03d85660bfa8b8a0d2b76c3a8721880256354f34964f93054ffb23e8c46a866775e99b64357ed6d  exynos-modem-properties.conf
-9dc07a3820c1258ca25e786851d89281828e3fc1d9016ddf87343ba7b9a1b30e1c6705decc148a11ae9e68121c930e30aaab9f5f351e3f0fd2f0fc375d2c43ad  99-kepler-gnssd.rules
+14db4f785b0213dc79190a19c677586633db04dedf7650b387dc2562bb91caa038b1f09109dcd7ed837aa3e0eceb1310f30cd0d773f0c64ad2cf749d53052849  99-kepler-gnssd.rules
 "
