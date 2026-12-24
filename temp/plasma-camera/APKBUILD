@@ -8,7 +8,7 @@ maintainer="Bart Ribbers <bribbers@disroot.org>"
 pkgname=plasma-camera
 _pkgver=26.08.3
 pkgver=9999$_pkgver
-pkgrel=9
+pkgrel=10
 pkgdesc="Camera application for Plasma Mobile"
 # armhf blocked by qt6-qtdeclarative
 arch="all !armhf"
@@ -54,6 +54,7 @@ source="https://download.kde.org/stable/release-service/$_pkgver/src/plasma-came
 	0007-Record-at-the-frame-rate-chosen.patch
 	0008-Record-in-8K-where-the-camera-can.patch
 	0009-Do-not-mirror-recordings.patch
+	0010-Follow-the-limits-of-the-stream.patch
 	"
 
 builddir="$srcdir/$pkgname-$_pkgver"
@@ -86,4 +87,5 @@ eeefd07b40aee13c3561dc0a8e29f3e5c552b73609608d70ff16750f0e98fdf1d2da01f55ffe0773
 c0f29dbaec087ccdb00afda27bdec85c77c320402188f3e06d4655fac7abc2eda335f2bdcad5759166a4367f03331c983e0abce2cf0f30d9a6835f7901bb4b38  0007-Record-at-the-frame-rate-chosen.patch
 bf54d3884e4b366295e04febfc0ee20576c0f0d85d9cab34eee278d78025c3a44bbd916add552c0825febcba3d7cf8b7b39ad1977c4048cc3044e0ee7b3c443a  0008-Record-in-8K-where-the-camera-can.patch
 516a467071e4e4d8485b66ddfd9c3c28d5ca10127d90e0cbb03be09779487fb72767b624212f2854efb346bb0ce27e02bb27e1fe285f37132cdca92e00c41979  0009-Do-not-mirror-recordings.patch
+69b39634c75b3d929db76eac58430f463391e6d1982138a65c9d0e4e26e6e81371bd58a7d134c6627681ef6791589ca0b6b1461d80568a95799d96702dc19209  0010-Follow-the-limits-of-the-stream.patch
 "
