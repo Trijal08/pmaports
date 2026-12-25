@@ -2,7 +2,7 @@ maintainer="Trijal Saha <trijalsaha2012@gmail.com>"
 pkgname=device-google-tegu
 pkgdesc="Google Pixel 9a"
 pkgver=1
-pkgrel=6
+pkgrel=7
 url="https://postmarketos.org"
 license="MIT"
 arch="aarch64"
@@ -73,7 +73,7 @@ haptics() {
 
 sha512sums="
 6be8bbddb3d0534a1da8a67310e77ca3bdb47d73df4cd8a8e867912b595e56faa4fe53c8b56270254d0bbbd5629d9f67d639a57b35c11156d593c235452b12bb  deviceinfo
-6424780d7eced6f3256f8aa6a27fb217470e08226f15ebb294534477e56572e2b00edff49e66a65bfda13a4aaa204ac407aca71f65a65c23cdeab0f85fddfcc1  kernel-cmdline.conf
+0b7876fc01f653e5e6035d5703f942926e79f57940908e5199c38597bdb1269994b7a4869c61321a5578aff85480351c386bd007d55c6b701eb6e87ef738e37f  kernel-cmdline.conf
 0da8b49e2ea613a926ad372125df22d9658386abe8e5e5f3190567d7747b7e6ed87accfa1e58b8934ad04b823550445ba4bf7445c9e348c5590639eef390d412  feedbackd-cirrus.rules
 5bf8ff365a0aa720de9b56a53d9dc79996253d87d1d7acedf88bdad927990dbb76f3c4b12fd42af50ba8d0ffe7a17faefaf8c7c783c4865fe87dfb1aae623b0d  feedbackd-theme.json
 "
