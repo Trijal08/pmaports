@@ -25,7 +25,7 @@ ExecStart=/usr/sbin/kepler-gnssd \
 	--mems \
 	--log-records
 Restart=always
-RestartSec=10s
+RestartSec=1s
 
 [Install]
 WantedBy=multi-user.target
