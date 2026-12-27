@@ -1,7 +1,7 @@
 maintainer="Trijal Saha <trijalsaha2012@gmail.com>"
 pkgname=firmware-google-comet
 pkgver=20260627
-pkgrel=6
+pkgrel=7
 pkgdesc="Firmware for Google Pixel 9 Pro Fold"
 subpackages="
 	$pkgname-brcm_a0
@@ -35,22 +35,21 @@ _repository="proprietary_vendor_google_comet"
 # A branch name is not a pin: the tarball changes under the recorded checksum
 # whenever upstream pushes, so this always names a commit.
 #
-# Pinned to the lineage-24.0 tip as of 2026-11-05, "comet: Pin rust binaries to
-# CP2A.260805.005" (2026-10-22) -- the same import batch as komodo's 1aa6782a.
+# Pinned to the lineage-24.2 tip as of 2026-12-27.
 #
 # Unlike komodo this has not been checked against a device's own vendor
 # partition. If the modem misbehaves on this device, compare the uecapconfig
 # and carrierconfig blob shas against what the device shipped with before
 # looking anywhere else; firmware-google-komodo records how that is done and
 # what it turned up there.
-_commit="295082c7ab0846362962da351dfdd0b19690ab33"
+_commit="f79c7acfa2472b7c37141f9e2fad401c89c752d4"
 # The LineageOS device tree, for the parts of the telephony configuration that
 # are open rather than vendor blobs: the overlays under overlay/ are Apache-2.0
 # and are the source the device's own RROs are built from, so they can be read
 # directly instead of decoded out of a compiled resources.arsc.
 #
 # Pinned for the same reason as the vendor import above: a branch name is not a
-# pin. This is the lineage-24.0 tip as of 2026-11-07, taken from LineageOS
+# pin. This is the lineage-24.2 tip as of 2026-12-27, taken from LineageOS
 # upstream. Comet is its own device tree rather than part of caimito, so its
 # TeleService overlay is named for it.
 # The device tree carries the per-device overlays; the SoC tree carries the
@@ -58,9 +57,9 @@ _commit="295082c7ab0846362962da351dfdd0b19690ab33"
 # those, not a caimito one.
 _lineage_owner="LineageOS"
 _lineage_repo="android_device_google_comet"
-_lineage_commit="25bbf17df9bd27dbde92ca71c849145273a47af6"
+_lineage_commit="4101cc6f0259c9f790a09dd2447c862871f0b99a"
 _soc_repo="android_device_google_zumapro"
-_soc_commit="c03df81e8fed84aeb4f2d26e9cef2ea5762d7c3f"
+_soc_commit="5b600fad550570735c4d0a68b51f692ff74d3e73"
 
 source="
 	$pkgname-$_commit.tar.gz::https://github.com/$_owner/$_repository/archive/$_commit.tar.gz
@@ -363,9 +362,9 @@ dsp() {
 	done
 }
 sha512sums="
-94cf04782c1364e183d6390edddcacd231215ca26f7d2ed0d3f7607098101207619ce33dc9d7281c292e2982f1313b74af691819a8f9d826fdb6248e285f3ee6  firmware-google-comet-295082c7ab0846362962da351dfdd0b19690ab33.tar.gz
-28a605ee19496615f49fb65c170d029a518150ee74b164fe1b985cb825e222d8e0cf01fdac6743007c9c9cfc784ffe42fc49b3f47848dcfa535885e118dafcb7  android_device_google_comet-25bbf17df9bd27dbde92ca71c849145273a47af6.tar.gz
-994dd443f6ad24fb74df06a525b41ec674cb72491c02fe2d5a29c2ba66d7fd6bcc565295938c0760fd7e8c6145dfc7d5f3fd95c452afa3013687314f9b086968  android_device_google_zumapro-c03df81e8fed84aeb4f2d26e9cef2ea5762d7c3f.tar.gz
+aea4a0fb568ad06f43000b4728e8ee825d1c07756c5577d7567f6d549aad6757385c64d98cec1f9ed6397bf5916f9e7672e82d5dbd2a8820412abf3b916f0cd8  firmware-google-comet-f79c7acfa2472b7c37141f9e2fad401c89c752d4.tar.gz
+7c13720d1963e05be40b52422a3ad838a0df2a078ce692a196fd1da67410e1bad713171dcde1555bff8a11a118f88784c0ffe023e436e86ce7223c4e94972ebd  android_device_google_comet-4101cc6f0259c9f790a09dd2447c862871f0b99a.tar.gz
+e57b69c6e1e94affda1e6dd80a7cf2423c913cf5930950f42bad66664db1e0fa075934e423918ab3065a5f839a5061987dc35373e2980a03e55a84a8d867a7df  android_device_google_zumapro-5b600fad550570735c4d0a68b51f692ff74d3e73.tar.gz
 01ebabfbcc99575626c53f3e9a1acdafb35876cd67f018384d51c680e5d5ad6998e505cd29442e87e8092e5eed5dc590e5376cc517b56037efd5269b6ec34083  initramfs_setup_modemfw.sh
 fc9efd3b47301e2bb9d1f6107c641d34269ee291b4e36c284663f2fd5abf66b6faecbb382d40dd69e1a1bcf9e920dd151a85ad6d2d1abeeb81ab225fc94558b1  initramfs_setup_serialnumber.sh
 b0ab040928d08c59723088484ecec950a2b0f0605f91f240139a2511fc1110dc2fa934851dfa980a43343341366637c7a8406712d0fb844b911999d83e550122  aosp-carrier-defaults.txt
