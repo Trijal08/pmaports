@@ -28,11 +28,11 @@ makedepends="cargo cargo-auditable"
 options="!check !pmb:crossdirect net"
 
 _commit="9cee4624713f6a0029e451790c8d2e2db642e809"
-source="exynos-modem-$_commit.tar.gz::https://git.deusch.me/api/v1/repos/pixel-mainline/exynos-modem/archive/$_commit.tar.gz
+source="exynos-modem-$_commit.tar.gz::https://github.com/Trijal08/exynos-modem/archive/$_commit.tar.gz
 	apn-list-in-ims-db.patch
 	payload-bundle-replaces-not-merges.patch
 "
-builddir="$srcdir/exynos-modem"
+builddir="$srcdir/exynos-modem-$_commit"
 
 prepare() {
 	default_prepare
@@ -54,7 +54,7 @@ package() {
 
 
 sha512sums="
-9239384d823a9f62f5129398ef023cc2732b9874bbac949f793ee72589b278c0c92d0f63244888115a5f3c4cd1779a76c3f7bd63e2a1b925d64d56fe251cbe9a  exynos-modem-9cee4624713f6a0029e451790c8d2e2db642e809.tar.gz
+8a87822d5d1e3eac7fc8dd8bf8dbf4989ae1c386d4a21fff45fbdcbe8ace4d23120a734b60346cd7012b62ac4b51c3b970468c6eb5d7b71a3bd9d5bd65b289f6  exynos-modem-9cee4624713f6a0029e451790c8d2e2db642e809.tar.gz
 2aeb4d14e4958cd8e1097fd6886079881b57d1819aacd627dcc2f8f4ec907e604e2bd28311e05b9001b63a6b94ffdc22923f26f777ad64984208564e4799f8c4  apn-list-in-ims-db.patch
 4e2065d3ae0fe052dc168135b18415e950f9358265d22142c2c8507b1a383a54b7049dad0be4ee3f8fa4f6fc01b01eac4247aedced43e1854b603ef9adb67b11  payload-bundle-replaces-not-merges.patch
 "
