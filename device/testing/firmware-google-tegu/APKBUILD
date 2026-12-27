@@ -1,7 +1,7 @@
 maintainer="Trijal Saha <trijalsaha2012@gmail.com>"
 pkgname=firmware-google-tegu
 pkgver=20260627
-pkgrel=7
+pkgrel=8
 pkgdesc="Firmware for Google Pixel 9a"
 subpackages="
 	$pkgname-brcm_a3
@@ -19,7 +19,11 @@ url="https://kernel.org"
 license="proprietary"
 options="!check !strip !archcheck !tracedeps pmb:cross-native"
 makedepends="
+	carrier-settings-tool
 	rsync
+	e2fsprogs-extra
+	curl
+	unzip
 "
 
 # Source
@@ -27,10 +31,17 @@ _owner="TheMuppets"
 _repository="proprietary_vendor_google_tegu"
 # Pinned to the lineage-24.2 tip as of 2026-12-27.
 _commit="013868b309d68543ecab77fdf534ccfed0b19398"
+
+# The LineageOS SoC tree, for the IMS service override that is shared by every
+# zumapro board.  It is the lineage-24.2 tip as of 2026-12-27.
+_soc_repo="android_device_google_zumapro"
+_soc_commit="5b600fad550570735c4d0a68b51f692ff74d3e73"
 source="
 	$pkgname-$_commit.tar.gz::https://github.com/$_owner/$_repository/archive/$_commit.tar.gz
+	$_soc_repo-$_soc_commit.tar.gz::https://github.com/LineageOS/$_soc_repo/archive/$_soc_commit.tar.gz
 	initramfs_setup_modemfw.sh
 	initramfs_setup_serialnumber.sh
+	aosp-carrier-defaults.txt
 "
 builddir="$srcdir/$_repository-$_commit"
 
@@ -68,6 +79,39 @@ brcm_a3() {
 modem() {
 	pkgdesc="Google Pixel 9a S5300 Modem and GNSS firmware"
 
+	# Modem Main Firmware Blobs
+	#
+	# radio/modem.img is a git-lfs pointer and TheMuppets host their objects
+	# themselves (.lfsconfig), so the tarball carries 134 bytes of text rather
+	# than the image. Resolve the oid out of the pointer and fetch the object
+	# directly -- keeping it keyed on the commit's own pointer instead of a
+	# hardcoded oid, so a repin needs no edit here.
+	#
+	# The oid *is* the sha256 of the content, so verifying against it is a
+	# stronger check than a sha512sums entry would be.
+	local _ptr="$builddir"/radio/modem.img
+	local _oid="$(sed -n 's/^oid sha256://p' "$_ptr")"
+	# Anchored: .lfsconfig also carries a pushurl, and matching both yields a
+	# two-line value that resolves to Endpoint=<unknown>.
+	local _lfs="$(sed -n 's/^[[:space:]]*url[[:space:]]*=[[:space:]]*"\(.*\)"/\1/p' \
+		"$builddir"/.lfsconfig)"
+	[ -n "$_oid" ] || die "radio/modem.img is not an LFS pointer"
+	[ -n "$_lfs" ] || die "no lfs url in .lfsconfig"
+
+	curl -fsSL -o "$srcdir"/modem.img "$_lfs/objects/$_oid"
+	echo "$_oid  $srcdir/modem.img" | sha256sum -c - >/dev/null \
+		|| die "modem.img does not match its LFS oid"
+
+	install -d "$subpkgdir/usr/lib/firmware/google/s5300/modem/"
+	debugfs -R "rdump images $subpkgdir/usr/lib/firmware/google/s5300/modem" "$srcdir"/modem.img
+	# debugfs exits 0 even when it cannot open the image, so the result has to
+	# be checked or the package silently ships an empty modem/ directory.
+	# -s also proves the images/default symlink (carried in from the image)
+	# resolved.
+	[ -s "$subpkgdir/usr/lib/firmware/google/s5300/modem/images/default/modem.bin" ] \
+		|| die "modem.bin was not extracted from modem.img"
+	chown -R root:root "$subpkgdir/usr/lib/firmware/google/s5300/modem/images"
+
 	# Modem Partition Mounting Script
 	install -Dm755 "$srcdir"/initramfs_setup_modemfw.sh \
 		-t "$subpkgdir/usr/share/mkinitfs/hooks-cleanup/"
@@ -76,13 +120,94 @@ modem() {
 	install -d "$subpkgdir/usr/lib/firmware/google/s5300/carrierconfig/"
 	rsync -a --chmod=D755,F644 "$builddir"/proprietary/vendor/firmware/carrierconfig/ "$subpkgdir/usr/lib/firmware/google/s5300/carrierconfig/"
 
+	# IMS configuration, converted from the factory image's own CarrierSettings
+	# protobufs. The samsung-sit plugin looks for ims.db beside cfg.db and treats
+	# a missing one as fatal -- without it there is no IMS, and on a network with
+	# no CS domain that means no VoLTE, no incoming calls and no reliable SMS.
+	#
+	# Built here rather than shipped: the inputs are Google's proprietary carrier
+	# data, already downloaded for this package, and the output is derived from
+	# them. aosp-carrier-defaults.txt is the framework layer no protobuf carries
+	# (Apache-2.0, extracted from CarrierConfigManager.java).
+	carrier-settings-tool build-db \
+		"$builddir"/proprietary/product/etc/CarrierSettings \
+		"$srcdir"/aosp-carrier-defaults.txt \
+		"$subpkgdir/usr/lib/firmware/google/s5300/carrierconfig/ims.db"
+	chmod 644 "$subpkgdir/usr/lib/firmware/google/s5300/carrierconfig/ims.db"
+
 	# UE Cap config
 	install -d "$subpkgdir/usr/lib/firmware/google/s5300/uecapconfig/"
 	rsync -a --chmod=D755,F644 "$builddir"/proprietary/vendor/firmware/uecapconfig/ "$subpkgdir/usr/lib/firmware/google/s5300/uecapconfig/"
 
-	# Main Firmware Blob
+	# IMS configuration the vendor IMS service carries in its own assets
+	#
+	# ims.db covers what AOSP CarrierConfig knows, and that is about a third of
+	# what the CP is told on Android. The rest is inside ShannonIms.apk: XML
+	# keyed by MCC, then MNC, then MVNO, with the vendor's own key names
+	# (SUPPORT_EMERG_REG_TIMER, EMERGENCY_CALL_AFTER_IMS_REG, UT_OVER_LTE and
+	# the like) that never pass through CarrierConfig at all. Measured on
+	# komodo: the stock hidden-menu push is ~2 KB across four groups against
+	# our 615 bytes, and the CP then registers SIP in 1.5 s where we take 13 s.
+	#
+	# Only the assets are taken, not the app: it is 3.9 MB of dex we have no
+	# use for, and these are 744 KB of plain XML. Names are flattened on the
+	# way out -- sim_configuration_302.xml becomes sim/302.xml -- because the
+	# directory already says what they are.
+	local _ims="$subpkgdir/usr/lib/firmware/google/s5300/imsconfig"
+	local _apk="$builddir"/proprietary/system_ext/priv-app/ShannonIms/ShannonIms.apk
+	[ -f "$_apk" ] || die "ShannonIms.apk is missing from the vendor import"
+	rm -rf "$srcdir"/imsassets
+	unzip -q -o "$_apk" 'assets/*' -d "$srcdir"/imsassets
+	local _a="$srcdir"/imsassets/assets
+	[ -d "$_a"/sim_configurations ] || die "no sim_configurations in ShannonIms.apk"
+
+	install -d "$_ims"/sim "$_ims"/rcs
+	local _f _mcc
+	for _f in "$_a"/sim_configurations/sim_configuration_*.xml; do
+		_mcc=${_f##*/sim_configuration_}
+		install -Dm644 "$_f" "$_ims/sim/${_mcc}"
+	done
+	# Global layers, under the per-MCC ones.
+	install -Dm644 "$_a"/common_configuration.xml "$_ims"/common.xml
+	install -Dm644 "$_a"/operator_config.xml      "$_ims"/operator.xml
+	install -Dm644 "$_a"/ut_default_setting.xml   "$_ims"/ut-default.xml
+	install -Dm644 "$_a"/emergency_type.xml       "$_ims"/emergency-type.xml
+	install -Dm644 "$_a"/sim_operator_list.xml    "$_ims"/operator-list.xml
+	for _f in "$_a"/rcs_*.xml; do
+		_mcc=${_f##*/rcs_}
+		install -Dm644 "$_f" "$_ims/rcs/${_mcc}"
+	done
+	[ -s "$_ims/sim/302.xml" ] || die "the per-MCC IMS configuration did not land"
+
+	# The one device override, taken from its own source rather than restated.
+	#
+	# ShannonImsOverlayProductZumapro is a static RRO against
+	# com.shannon.imsservice whose whole content is a single boolean, and it
+	# lives in the SoC tree because it is true of every zumapro board rather
+	# than of caimito. VDSDA is dual SIM dual *active*: the IMS service is
+	# told this device is not dual-standby, which is worth having here because
+	# everything difficult about this modem has been the second stack.
+	#
+	# Converted to key=value so nothing has to read Android resource XML to
+	# use it, with the source named so the value can always be checked.
+	local _soc="$srcdir/$_soc_repo-$_soc_commit"
+	local _bools="$_soc"/overlay/ShannonImsOverlayProductZumapro/res/values/bools.xml
+	[ -f "$_bools" ] || die "the ShannonIms overlay is missing from the SoC tree"
+	{
+		echo "# Device overrides for the vendor IMS configuration above."
+		echo "# Source: $_soc_repo overlay/ShannonImsOverlayProductZumapro"
+		echo "# (Apache-2.0), targetPackage com.shannon.imsservice, static."
+		sed -n 's/.*<bool name="\([^"]*\)">\([^<]*\)<\/bool>.*/\1=\2/p' "$_bools"
+	} > "$_ims"/device.conf
+	grep -q '^enable_vdsda=' "$_ims"/device.conf || die "no bools came out of the overlay"
+	chmod 644 "$_ims"/device.conf
+
+	# GNSS Main Firmware Blob
 	install -Dm644 "$builddir"/proprietary/vendor/firmware/kepler.bin \
 		"$subpkgdir/usr/lib/firmware/google/s5300/kepler.bin"
+
+	# exynos-modem and its udev rules look for these files in google/s5400
+	ln -s s5300 "$subpkgdir/usr/lib/firmware/google/s5400"
 }
 
 aoc() {
@@ -136,6 +261,8 @@ dsp() {
 }
 sha512sums="
 038d173630a982c2178cd2844e0c2ee9207d84a77f5cca9dc16fe5a02016478dca76ff7beae63fdd2bfd565e2d76aab4717614c1a05ff049913e56fac96a4358  firmware-google-tegu-013868b309d68543ecab77fdf534ccfed0b19398.tar.gz
-c318c190cdacda3066d86f472f01b3881e359d80a0fce1deb0955c3fc62e669dd01be28b3bbab98eb7df70fb474d665a58bb9c4f7914dcac40addab5cc8f7ec2  initramfs_setup_modemfw.sh
+e57b69c6e1e94affda1e6dd80a7cf2423c913cf5930950f42bad66664db1e0fa075934e423918ab3065a5f839a5061987dc35373e2980a03e55a84a8d867a7df  android_device_google_zumapro-5b600fad550570735c4d0a68b51f692ff74d3e73.tar.gz
+76118be4b9564115da1b824eec1bd70e0ea23c87f37f8a75dd29b673af4e88451786284924eb77d37f14b055aac7562c48bc9a36b68eac57ddd4bb483eaf1fdf  initramfs_setup_modemfw.sh
 fc9efd3b47301e2bb9d1f6107c641d34269ee291b4e36c284663f2fd5abf66b6faecbb382d40dd69e1a1bcf9e920dd151a85ad6d2d1abeeb81ab225fc94558b1  initramfs_setup_serialnumber.sh
+b0ab040928d08c59723088484ecec950a2b0f0605f91f240139a2511fc1110dc2fa934851dfa980a43343341366637c7a8406712d0fb844b911999d83e550122  aosp-carrier-defaults.txt
 "
