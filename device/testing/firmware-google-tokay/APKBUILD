@@ -1,7 +1,7 @@
 maintainer="Trijal Saha <trijalsaha2012@gmail.com>"
 pkgname=firmware-google-tokay
 pkgver=20260627
-pkgrel=6
+pkgrel=7
 pkgdesc="Firmware for Google Pixel 9"
 subpackages="
 	$pkgname-fp
@@ -36,31 +36,30 @@ _repository="proprietary_vendor_google_tokay"
 # A branch name is not a pin: the tarball changes under the recorded checksum
 # whenever upstream pushes, so this always names a commit.
 #
-# Pinned to the lineage-24.0 tip as of 2026-11-05, "tokay: Pin rust binaries to
-# CP2A.260805.005" (2026-10-22) -- the same import batch as komodo's 1aa6782a.
+# Pinned to the lineage-24.2 tip as of 2026-12-27.
 #
 # Unlike komodo this has not been checked against a device's own vendor
 # partition. If the modem misbehaves on this device, compare the uecapconfig
 # and carrierconfig blob shas against what the device shipped with before
 # looking anywhere else; firmware-google-komodo records how that is done and
 # what it turned up there.
-_commit="e918e8f50f2e1ae6d882ac972eef42df82e704b0"
+_commit="3ec73995f9eec556efda037c561dc9e7b22350bb"
 # The LineageOS device tree, for the parts of the telephony configuration that
 # are open rather than vendor blobs: the overlays under overlay/ are Apache-2.0
 # and are the source the device's own RROs are built from, so they can be read
 # directly instead of decoded out of a compiled resources.arsc.
 #
 # Pinned for the same reason as the vendor import above: a branch name is not a
-# pin. This is lineage-24.0 as of 2026-11-06, "caimito: Fix BuildSystemDesc in
-# PRODUCT_BUILD_PROP_OVERRIDES" (2026-10-24), taken from LineageOS upstream.
+# pin. This is the lineage-24.2 tip as of 2026-12-27, taken from LineageOS
+# upstream.
 # The device tree carries the per-device overlays; the SoC tree carries the
 # ones shared by every zumapro board, and the IMS service override is one of
 # those, not a caimito one.
 _lineage_owner="LineageOS"
 _lineage_repo="android_device_google_caimito"
-_lineage_commit="cceac3fb397ab27894c44ae30bb8894e64e64aff"
+_lineage_commit="7f54dc412b99a08aab697bfb847f06ba1d37f0da"
 _soc_repo="android_device_google_zumapro"
-_soc_commit="c03df81e8fed84aeb4f2d26e9cef2ea5762d7c3f"
+_soc_commit="5b600fad550570735c4d0a68b51f692ff74d3e73"
 
 source="
 	$pkgname-$_commit.tar.gz::https://github.com/$_owner/$_repository/archive/$_commit.tar.gz
@@ -369,9 +368,9 @@ fp() {
 		"$subpkgdir"/usr/lib/firmware/qfs.app
 }
 sha512sums="
-9fff0c40b4e283a17fd03f922ed16871cbbafe5b0b6dee9da6ccb61b4546d6b54d55a91806f89494662616609699007e380df719d29c413fef384bb05cb8b364  firmware-google-tokay-e918e8f50f2e1ae6d882ac972eef42df82e704b0.tar.gz
-e6cfe8d9f7a7d863341776cf8a6f62626eae92e08bb9230035af1e785fcd582e44d3f4cd0e7cabc07996fc81df55f494b658f4396d0ab0b0b99069e0c9ce722b  android_device_google_caimito-cceac3fb397ab27894c44ae30bb8894e64e64aff.tar.gz
-994dd443f6ad24fb74df06a525b41ec674cb72491c02fe2d5a29c2ba66d7fd6bcc565295938c0760fd7e8c6145dfc7d5f3fd95c452afa3013687314f9b086968  android_device_google_zumapro-c03df81e8fed84aeb4f2d26e9cef2ea5762d7c3f.tar.gz
+019767368831e5883efd9ae1d1dd7ffa32ac8dcff9de4d8a5949bc8d6ff98703638d818c96b9a795e18b5454da3fffb5cade23332499d1ed512ca060a0866542  firmware-google-tokay-3ec73995f9eec556efda037c561dc9e7b22350bb.tar.gz
+b7b4af07ec443a806099677adc30b973fa89bcfd820bb149b0874b0e98f822a8bb77c477a623ea2acce950528d5b0b0e16941de6b33a5d63e19b1c0dbcb94e65  android_device_google_caimito-7f54dc412b99a08aab697bfb847f06ba1d37f0da.tar.gz
+e57b69c6e1e94affda1e6dd80a7cf2423c913cf5930950f42bad66664db1e0fa075934e423918ab3065a5f839a5061987dc35373e2980a03e55a84a8d867a7df  android_device_google_zumapro-5b600fad550570735c4d0a68b51f692ff74d3e73.tar.gz
 01ebabfbcc99575626c53f3e9a1acdafb35876cd67f018384d51c680e5d5ad6998e505cd29442e87e8092e5eed5dc590e5376cc517b56037efd5269b6ec34083  initramfs_setup_modemfw.sh
 fc9efd3b47301e2bb9d1f6107c641d34269ee291b4e36c284663f2fd5abf66b6faecbb382d40dd69e1a1bcf9e920dd151a85ad6d2d1abeeb81ab225fc94558b1  initramfs_setup_serialnumber.sh
 b0ab040928d08c59723088484ecec950a2b0f0605f91f240139a2511fc1110dc2fa934851dfa980a43343341366637c7a8406712d0fb844b911999d83e550122  aosp-carrier-defaults.txt

@@ -1,7 +1,7 @@
 maintainer="Trijal Saha <trijalsaha2012@gmail.com>"
 pkgname=firmware-google-tegu
 pkgver=20260627
-pkgrel=6
+pkgrel=7
 pkgdesc="Firmware for Google Pixel 9a"
 subpackages="
 	$pkgname-brcm_a3
@@ -25,7 +25,8 @@ makedepends="
 # Source
 _owner="TheMuppets"
 _repository="proprietary_vendor_google_tegu"
-_commit="6840f69264a3191a3be83816b950ecec4c4d88f1"
+# Pinned to the lineage-24.2 tip as of 2026-12-27.
+_commit="013868b309d68543ecab77fdf534ccfed0b19398"
 source="
 	$pkgname-$_commit.tar.gz::https://github.com/$_owner/$_repository/archive/$_commit.tar.gz
 	initramfs_setup_modemfw.sh
@@ -134,7 +135,7 @@ dsp() {
 	done
 }
 sha512sums="
-98daebd2f2f4177978dd96f014a426916c562fe51a2d2a5899f55a98441ac8a18340a70174d6b636757461ec245c32c192996ff69dc5a2e494aa895965c122f2  firmware-google-tegu-6840f69264a3191a3be83816b950ecec4c4d88f1.tar.gz
+038d173630a982c2178cd2844e0c2ee9207d84a77f5cca9dc16fe5a02016478dca76ff7beae63fdd2bfd565e2d76aab4717614c1a05ff049913e56fac96a4358  firmware-google-tegu-013868b309d68543ecab77fdf534ccfed0b19398.tar.gz
 c318c190cdacda3066d86f472f01b3881e359d80a0fce1deb0955c3fc62e669dd01be28b3bbab98eb7df70fb474d665a58bb9c4f7914dcac40addab5cc8f7ec2  initramfs_setup_modemfw.sh
 fc9efd3b47301e2bb9d1f6107c641d34269ee291b4e36c284663f2fd5abf66b6faecbb382d40dd69e1a1bcf9e920dd151a85ad6d2d1abeeb81ab225fc94558b1  initramfs_setup_serialnumber.sh
 "
