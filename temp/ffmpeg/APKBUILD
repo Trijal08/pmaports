@@ -5,8 +5,8 @@
 # Contributor: Jakub Skrzypnik <j.skrzypnik@openmailbox.org>
 maintainer="Achill Gilgenast <achill@achill.org>"
 pkgname=ffmpeg
-pkgver=9.1_git20261223
-_commit="e06ce9d76f860d65b3c00dbe1658242b1cc533b9"
+pkgver=9.1_git20261227
+_commit="7839fccbd7809f8218adddc784ed2f2d23d61e70"
 pkgrel=0
 pkgdesc="Complete and free Internet live audio and video broadcasting solution for Linux/Unix"
 url="https://ffmpeg.org/"
@@ -402,7 +402,7 @@ ffplay() {
 }
 
 sha512sums="
-70f9cb6ef7fc68c4652dc60d420f56857beba79944acd3e0982f0240423e468207c86ca06544b7d26e5dc0cc04830f8f62a8a8928ace10327e7e19ad1edcba3a  ffmpeg-e06ce9d76f860d65b3c00dbe1658242b1cc533b9.tar.gz
+b252a00b83da394452ba1969ba53c2a240cad28d61eb1b6ccf5865991f733039ddadb805efef747365afd6ed8b8b8ca40b1b5573ee294643a04e10f84a5515e6  ffmpeg-7839fccbd7809f8218adddc784ed2f2d23d61e70.tar.gz
 0c2284bc053c92478ce6e3665e03273cb93926534c6f927eb60e060c7770c68dca12724853adbcac03c4a58df81f2de938d54e82f43c7e789d345bed872ffc69  add-av_stream_get_first_dts-for-chromium.patch
 790b3ea796855f0572531eec8bb436f8ae2b894e29ea7fa2bf7fcddbbc1a58da5c403b366bc116729b92da54ca6d74c82df3bb71c5069e41ae8540a38f7151ae  posix-ioctl.patch
 "
