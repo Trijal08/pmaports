@@ -49,6 +49,8 @@ case "$_pkgver" in
 	*) _rel=stable;;
 esac
 
+# !pmb:crossdirect: Kirigami needs OpenMP, which the cross compiler does not have
+options="!pmb:crossdirect"
 subpackages="
 	$pkgname-systemd
 	$pkgname-dev

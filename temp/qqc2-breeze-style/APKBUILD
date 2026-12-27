@@ -39,7 +39,8 @@ source="
 	0002-BusyIndicator-fade-with-a-NumberAnimation.patch
 	"
 builddir="$srcdir/qqc2-breeze-style-$_pkgver"
-options="!check" # No tests
+# !pmb:crossdirect: Kirigami needs OpenMP, which the cross compiler does not have
+options="!check !pmb:crossdirect" # No tests
 
 install_if="kirigami"
 
