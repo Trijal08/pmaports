@@ -1,7 +1,7 @@
 maintainer="Trijal Saha <trijalsaha2012@gmail.com>"
 pkgname=alsa-ucm-conf-zumapro
 pkgver=1
-pkgrel=1
+pkgrel=2
 pkgdesc="ALSA UCM configuration for Google Zuma(Pro) devices"
 url="https://github.com/Trijal08/alsa-ucm-conf"
 arch="aarch64"
@@ -13,7 +13,7 @@ _repository="alsa-ucm-conf"
 # Pinned to a commit, not the branch: a branch tarball changes content under
 # a fixed checksum, so a push elsewhere breaks the build instead of being
 # picked up deliberately.
-_commit="9c84228cac62ca7a7714aa7caa34e4c508ec0633"
+_commit="cb9050e3fa8856cb76524120e23f3374bf0cd9ea"
 source="
 	$pkgname-$_commit.tar.gz::https://github.com/$_owner/$_repository/archive/$_commit.tar.gz
 	51-aoc-no-mmap.conf
@@ -33,6 +33,6 @@ package() {
 }
 
 sha512sums="
-7d82c6facd7c5361763c14e27a6a5e7207aed2f30e516b4ffabe98e859cdbd98fe0d6eb2e95ab18b33c8825266e4df6a8ed5fddb1a089318bab307fa0c93828f  alsa-ucm-conf-zumapro-9c84228cac62ca7a7714aa7caa34e4c508ec0633.tar.gz
+cc644e40b5f13fa3c446dc6bc6f485a1e27a2919bf7205959ef17655db26d1430b7350652e9acbcaffd0a300cc2e47c7a52bb98f5ebd15f1ad964cb02b61b484  alsa-ucm-conf-zumapro-cb9050e3fa8856cb76524120e23f3374bf0cd9ea.tar.gz
 5f4a82f814b66504ca4577bf9beb016a507b3c673087686821da153dc62078eef9d479d2a4ff8ebfe347bafc3c6a9662a263905a42c0de8c4f855247c9128125  51-aoc-no-mmap.conf
 "
