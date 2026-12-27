@@ -2,15 +2,21 @@ maintainer="Trijal Saha <trijalsaha2012@gmail.com>"
 pkgname=device-google-tegu
 pkgdesc="Google Pixel 9a"
 pkgver=1
-pkgrel=7
+pkgrel=8
 url="https://postmarketos.org"
 license="MIT"
 arch="aarch64"
 options="!check !archcheck"
+# alsa-ucm-conf-zumapro is here as well as in the audio subpackage because the
+# subpackage alone does not get it installed: alsa-utils wants alsa-ucm-conf,
+# apk settles that with the stock package, and then skips the subpackage as
+# conflicting without a word, whatever the provider priority.
 depends="
+	alsa-ucm-conf-zumapro
 	trusty-userspace
 	pcsc-ifd-se-gto
 	android-tools
+	ffmpeg-libavcodec
 	linux-postmarketos-zumapro
 	libcamera
 	libcamera-ipa
@@ -21,19 +27,45 @@ depends="
 	firmware-google-tegu-mfc
 	firmware-google-tegu-tpu
 	firmware-google-tegu-dsp
-	alsa-ucm-conf-zumapro
 	linux-firmware-arm
 	linux-firmware-cirrus
+	mesa-vulkan-panfrost
 	soc-google
 	soc-google-gbootctl
+	exynos-modem
+	modemmanager-samsung-sit
 	neard
 	postmarketos-base
 "
+# eSIM support. Pinned to the device because both halves are modem transport,
+# not a user preference, and no UI meta pulls either in.
+#
+# exynos-modem-polkit is the gate: without it sit-proxy defaults to --auth none
+# and serves only the root-only /run/sit-proxy/{0,1} sockets, so the desktop
+# backend gets EACCES on connect and the app reports "No eSIM support". The
+# drop-in sets SIT_PROXY_AUTH=polkit, which is what creates the 0.auth endpoint.
+#
+# lpa-gtk is the only GUI frontend for lpac; it pulls exynos-modem-lpa and the
+# patched lpac 2.3.0-r1 (stock r0 dies in euicc_init) in behind it.
+depends="$depends
+	exynos-modem-polkit
+	lpa-gtk
+"
+# GNSS. The receiver firmware ships in firmware-google-tegu-modem; this is
+# the daemon that drives it -- kepler-gnssd, its unit, the geoclue drop-in,
+# and gpsd behind it for consumers that want a serial device. Pinned here
+# because it is device plumbing rather than a user preference.
+depends="$depends
+	exynos-modem-gnss
+"
+
 makedepends="devicepkg-dev"
-subpackages="$pkgname-haptics"
+subpackages="$pkgname-audio $pkgname-cutouts $pkgname-haptics"
 source="
+	thermal-skin.rules
 	deviceinfo
 	kernel-cmdline.conf
+	gmobile-cutout.conf
 	feedbackd-cirrus.rules
 	feedbackd-theme.json
 "
@@ -45,12 +77,62 @@ build() {
 package() {
 	devicepkg_package $startdir $pkgname
 
+	# Keep the skin zone from throttling a phone that has cooled (see the rule).
+	install -Dm644 "$srcdir"/thermal-skin.rules \
+		"$pkgdir"/usr/lib/udev/rules.d/80-thermal-skin.rules
+
 	# Identify the haptic driver to feedbackd and hand the seat's user access
 	# to it. Unconditional because it names the hardware and sets its
 	# permissions, which anything driving force feedback needs, not only the
 	# shell; the tuning that depends on a shell is in the subpackage below.
 	install -Dm644 "$srcdir"/feedbackd-cirrus.rules \
 		"$pkgdir"/usr/lib/udev/rules.d/72-feedbackd-cirrus.rules
+}
+
+# Audio, the way the PinePhone's device package carries it: only pulled in once
+# a UI with audio is installed, and nothing in it is a user preference.
+#
+# pinephone-callaudiod rather than callaudiod, which the UI asks for and this
+# provides.  Upstream callaudiod cannot switch the output on a card configured
+# through the use case manager: such a card has one port per sink -- a mapping,
+# and so a sink, per UCM device -- and callaudiod switches output by setting a
+# port on the sink it bound to, so the speakerphone button set its own state
+# and nothing moved.  pinephone-callaudiod switches card profiles instead,
+# which is the only thing that works here, and it needs nothing
+# device-specific: ACP builds its profile names out of any UCM devices called
+# Earpiece, Speaker and Mic.
+audio() {
+	install_if="$pkgname=$pkgver-r$pkgrel postmarketos-base-ui-audio"
+	depends="
+		alsa-ucm-conf-zumapro
+		pinephone-callaudiod
+		postmarketos-base-ui-audio-backend-pipewire
+	"
+
+	mkdir -p "$subpkgdir"
+}
+
+# The display's cutout, for gmobile. It compiles its panels into the library as
+# GResources and reads no directory at runtime, so a panel shipped as a file is
+# found only through GLib's resource overlay -- hence the environment drop-in
+# next to it. Without a panel the shell has no cutout to lay out around and
+# leaves the clock centered underneath it.
+#
+# Named after the SoC-prefixed compatible, as upstream's own Google panels are;
+# gmobile walks every compatible the device tree lists, so either name resolves.
+# That name carries a comma and abuild forbids one in a source file name, so the
+# file is carried under a plain name and renamed on the way in.
+cutouts() {
+	install_if="$pkgname=$pkgver-r$pkgrel gmobile"
+	pkgdesc="$pkgdesc (display cutout)"
+
+	install -Dm644 "$srcdir"/gmobile-cutout.conf \
+		"$subpkgdir"/usr/share/gmobile/display-panels/google,zumapro-tegu.json
+
+	mkdir -p "$subpkgdir"/etc/environment.d
+	printf '%s\n' \
+		'G_RESOURCE_OVERLAYS=/mobi/phosh/gmobile/devices/display-panels=/usr/share/gmobile/display-panels' \
+		> "$subpkgdir"/etc/environment.d/90-gmobile-cutouts.conf
 }
 
 # How hard the LRA is driven for UI feedback. feedbackd's stock theme asks for
@@ -72,8 +154,10 @@ haptics() {
 }
 
 sha512sums="
+8bf656d21a4e3bc10e0c26c8947409582f591aa0487347f4da3a152199828a9a16482b6503ce1ccd7985e6413b9abe6d2378840f7b7ddf7904ca18293924df23  thermal-skin.rules
 6be8bbddb3d0534a1da8a67310e77ca3bdb47d73df4cd8a8e867912b595e56faa4fe53c8b56270254d0bbbd5629d9f67d639a57b35c11156d593c235452b12bb  deviceinfo
 0b7876fc01f653e5e6035d5703f942926e79f57940908e5199c38597bdb1269994b7a4869c61321a5578aff85480351c386bd007d55c6b701eb6e87ef738e37f  kernel-cmdline.conf
+3405e5c291c5e1fbddafff73091a8fb0ba8fa4c16bfbd4883aa6556a558dcd36e6f524efaf12e3728450f7b7e9f66f0a67dcd2e6eef8d9cffaa48818667a479e  gmobile-cutout.conf
 0da8b49e2ea613a926ad372125df22d9658386abe8e5e5f3190567d7747b7e6ed87accfa1e58b8934ad04b823550445ba4bf7445c9e348c5590639eef390d412  feedbackd-cirrus.rules
 5bf8ff365a0aa720de9b56a53d9dc79996253d87d1d7acedf88bdad927990dbb76f3c4b12fd42af50ba8d0ffe7a17faefaf8c7c783c4865fe87dfb1aae623b0d  feedbackd-theme.json
 "
