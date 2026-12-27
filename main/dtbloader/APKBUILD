@@ -1,6 +1,6 @@
 maintainer="Nikita Travkin <nikita@trvn.ru>"
 pkgname=dtbloader
-pkgver=1.5.5
+pkgver=1.5.6
 pkgrel=0
 pkgdesc="EFI driver that finds and installs DeviceTree into the UEFI configuration table"
 url="https://github.com/TravMurav/dtbloader"
@@ -35,5 +35,5 @@ boot_deploy() {
 }
 
 sha512sums="
-b182a1bafaf6e1ae60eada8abea04a9855b7c619743a4991443ef66e5b07e1e9ba0c6a705808975a6d4ebda73610f8fbef7d8d8f4d94b930327a1929536f3fc4  dtbloader-1.5.5.tar.gz
+e3edea4cd8b17cf14f3c6535f9d7c8276f0052b8bbbb3adc97b14cc52d0abe2d9918404a0250d46d8ed097ecd6c25918630f7a172992092e442068dd05801105  dtbloader-1.5.6.tar.gz
 "
