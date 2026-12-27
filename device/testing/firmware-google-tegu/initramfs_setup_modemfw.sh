@@ -1,13 +1,10 @@
 #!/bin/sh
-# Universal single-stage initramfs hook for Google Caimito Modem Firmware
+# Single-stage initramfs hook for the modem firmware of the Google Pixel 9a
 #
-# Mounts the vendor modem partitions, then stages the files the
-# s5xxx_modem driver expects under fixed names.  The driver deliberately parses
-# nothing itself -- no CDT parse, no JSON, no gunzip, no tar builder -- so the
-# resolution, decompression and packing all happen here:
+# Stages the files the s5xxx_modem driver expects under fixed names.  The
+# driver deliberately parses nothing itself, so this happens here:
 #
 #   google/s5300/handover.bin       board identifiers, IMEIs and their signature
-#   google/s5300/rf_cfg.bin         this unit's RF_CFG image, decompressed
 #   google/s5300/replay_region.bin  replay archive packed from the live dds.bin
 #   google/s5300/kepler_config.bin  configuration of the GNSS receiver
 #
@@ -15,6 +12,15 @@
 # ONLINE and then self-disables a few seconds later without ever servicing the
 # IPC rings), which is why it is repacked here on every boot rather than shipped
 # in the package.
+#
+# Unlike the S5400 of the other Pixel 9 phones, the S5300 has its RF settings in
+# modem.bin.  So there is no RF_CFG image and no hardware_config.json here, and
+# the RF configuration is the "rfid" that the bootloader gives.
+#
+# The `modem` partition is NOT mounted: the package provides its contents at the
+# same path, $FW/modem/images/, so that the firmware and the carrier database in
+# carrierconfig/ always fit together.  The other three partitions carry what
+# belongs to this unit, and cannot be shipped.
 set -e
 
 FW=/sysroot/lib/firmware/google/s5300
@@ -22,17 +28,14 @@ FW=/sysroot/lib/firmware/google/s5300
 echo "Initializing early-boot modem storage mounts..."
 
 # 1. Create target directories directly on the persistent storage rootfs
-mkdir -p "$FW/modem" "$FW/modem_userdata" "$FW/efs" "$FW/persist"
+mkdir -p "$FW/modem_userdata" "$FW/efs" "$FW/persist"
 
 # 2. Mount each hardware partition directly into the /sysroot path
 # These will stay cleanly mounted and transfer straight over to the running OS
-mount -t ext4 /dev/disk/by-partlabel/modem_a "$FW/modem" -o ro,nodev,nosuid
 mount -t f2fs /dev/disk/by-partlabel/modem_userdata "$FW/modem_userdata" -o ro,nodev,nosuid
 mount -t f2fs /dev/disk/by-partlabel/efs "$FW/efs" -o ro,nodev,nosuid
 mount -t f2fs /dev/disk/by-partlabel/persist "$FW/persist" -o ro,nodev,nosuid
 
-IMAGES="$FW/modem/images/default"
-JSON="$IMAGES/hardware_config.json"
 DDS="$FW/modem_userdata/replay/dds.bin"
 
 # The modem saves its settings at run time and expects them at the next boot.
@@ -126,58 +129,29 @@ IMEI2=$(get_imei 2)
 CPSHA=$(head -c 64 "$FW/persist/modem/cpsha" 2>/dev/null || true)
 
 # ---------------------------------------------------------------------------
-# handover.bin + rf_cfg.bin -- resolve this unit against the vendor config table
+# handover.bin -- what the firmware wants to know about this unit
 # ---------------------------------------------------------------------------
-# Three sources for the same identifiers, in preference order:
-#
-#   /proc/device-tree/chosen/plat -- the decoded CDT exactly as the bootloader
-#   publishes it, one big-endian cell per identifier.  Preferred: it does not
-#   depend on the boot image, nor on the kernel having accepted a bootconfig.
-#
-#   androidboot.cdt_hwid in /proc/bootconfig -- what the vendor stack reads,
-#   kept only as a last resort.  The bootloader hands the kernel a bootconfig
-#   whose size field spans its own 20-byte trailer, and since "bootconfig:
-#   Reject unexpected data after null character" the kernel discards the whole
-#   blob instead of parsing what precedes the padding, so /proc/bootconfig
-#   comes up empty.  It is likewise empty when the running boot image carries
-#   no bootconfig section at all.
-#
-#   board_ids -- what one of the above gave on an earlier boot.  Both come from
-#   Google's bootloader, and one that is loaded after it (U-Boot, uniLoader)
-#   does not have to pass them on.  The identifiers never change.
-#
-# The first two name three fields differently; the driver's struct comments give the
-# mapping (rf_sku is the CDT's modem_sku, board is its stage).
+# /proc/device-tree/chosen/plat has the identifiers of the board, one big-endian
+# cell each.  They come from Google's bootloader, and one that is loaded after it
+# (U-Boot, uniLoader) does not have to pass them on.  They never change, so keep
+# them for that case.
 PLAT=/proc/device-tree/chosen/plat
+BOARD_IDS="$FW/board_ids"
 
 # A DT cell is big-endian, so read it as one hex run rather than per byte.
 be32() { printf '%d' "0x$(od -An -tx1 -N4 "$1" | tr -d ' \n')"; }
 
 IDS=
-if [ -r "$PLAT/platform" ]; then
+if [ -r "$PLAT/platform" ] && [ -r "$PLAT/rfid" ]; then
 	PLATFORM=$(be32 "$PLAT/platform"); PRODUCT=$(be32 "$PLAT/product")
 	BOARD=$(be32 "$PLAT/stage");       VARIANT=$(be32 "$PLAT/variant")
 	MAJOR=$(be32 "$PLAT/major");       MINOR=$(be32 "$PLAT/minor")
 	RF_SKU=$(be32 "$PLAT/modem_sku");  MODEM_HW=$(be32 "$PLAT/modem_hw")
-	RF_SUB=$(be32 "$PLAT/rf_sub")
+	RF_SUB=$(be32 "$PLAT/rf_sub");     RFID=$(be32 "$PLAT/rfid")
 	IDS=chosen/plat
-else
-	CDT=$(sed -n 's/.*androidboot\.cdt_hwid = "0x\([0-9a-fA-F]*\)".*/\1/p' \
-		/proc/bootconfig 2>/dev/null || true)
-	if [ -n "$CDT" ]; then
-		# androidboot.cdt_hwid packs fixed-width hex nibbles (vendor
-		# cbd scan_cdt_property_data); the trailing 8 are vestigial.
-		h() { printf '%d' "0x$(echo "$CDT" | cut -c"$1"-"$2")"; }
-		PLATFORM=$(h 1 4);   PRODUCT=$(h 5 6);    BOARD=$(h 7 8)
-		MAJOR=$(h 9 12);     MINOR=$(h 13 14);    VARIANT=$(h 15 16)
-		RF_SKU=$(h 17 18);   MODEM_HW=$(h 19 20); RF_SUB=$(h 21 24)
-		IDS=cdt_hwid
-	fi
-fi
 
-BOARD_IDS="$FW/board_ids"
-if [ -n "$IDS" ]; then
-	for v in PLATFORM PRODUCT BOARD VARIANT MAJOR MINOR RF_SKU MODEM_HW RF_SUB; do
+	for v in PLATFORM PRODUCT BOARD VARIANT MAJOR MINOR RF_SKU MODEM_HW \
+		 RF_SUB RFID; do
 		eval "echo $v=\$$v"
 	done > "$BOARD_IDS.new"
 	mv "$BOARD_IDS.new" "$BOARD_IDS"
@@ -186,99 +160,46 @@ elif [ -s "$BOARD_IDS" ]; then
 	IDS=board_ids
 fi
 
-if [ -n "$IDS" ] && [ -r "$JSON" ]; then
+if [ -n "$IDS" ]; then
+	echo "Modem: $IDS -> rfid=$RFID"
 
-	# Pick the configurations[] entry by (platform, product), then the
-	# config_table row by the remaining identifiers -- same as vendor cbd.
-	# Target vars are w-prefixed: an awk builtin (e.g. RS = record separator)
-	# would otherwise wreck the parse.  Compare with +0 to force numeric.
-	ROW=$(awk -v wplat="$PLATFORM" -v wprod="$PRODUCT" -v wstage="$BOARD" \
-		  -v wmajor="$MAJOR" -v wminor="$MINOR" -v wsku="$RF_SKU" \
-		  -v wmhw="$MODEM_HW" -v wsub="$RF_SUB" '
-		function num(s) { gsub(/[^0-9]/, "", s); return s + 0 }
-		/"platform"/    { p = num($0) }
-		/"product"/     { pr = num($0) }
-		/"config_file"/ { cf = $0
-				  sub(/.*"config_file"[^"]*"/, "", cf)
-				  sub(/".*/, "", cf) }
-		/"stage"/       { st = num($0) }
-		/"major"/       { mj = num($0) }
-		/"minor"/       { mn = num($0) }
-		/"rf_sub"/      { rs = num($0) }
-		/"rf_sku"/      { rk = num($0) }
-		/"rfid"/        { rid = num($0) }
-		/"hwinfo"/      { hw = num($0) }
-		/"modem_hw"/    { mh = num($0)
-				  if (p == wplat+0 && pr == wprod+0 && st == wstage+0 &&
-				      mj == wmajor+0 && mn == wminor+0 && rs == wsub+0 &&
-				      rk == wsku+0 && mh == wmhw+0) {
-					  print cf, rid, hw
-					  exit
-				  } }
-	' "$JSON")
+	# Version, project, revision, major, minor, modem SKU, modem hardware, 3
+	# words for flags, RF sub-ID, RF configuration and 4 reserved words, of
+	# which the vendor's daemon uses three.  The revision is always 0 here.
+	# Then both IMEIs, and their signature.
+	{
+		put_le32 1
+		put_le32 "$PLATFORM"
+		put_le32 0
+		put_le32 "$MAJOR"
+		put_le32 "$MINOR"
+		put_le32 "$RF_SKU"
+		put_le32 "$MODEM_HW"
+		put_le32 0
+		put_le32 0
+		put_le32 0
+		put_le32 "$RF_SUB"
+		put_le32 "$RFID"
+		put_le32 "$PRODUCT"
+		put_le32 "$BOARD"
+		put_le32 "$VARIANT"
+		put_le32 0
+		put_str 16 "$IMEI1"
+		put_str 16 "$IMEI2"
+		put_str 65 "$CPSHA"
+	} > "$FW/handover.bin.new"
 
-	if [ -n "$ROW" ]; then
-		RF_FILE=${ROW%% *}; REST=${ROW#* }
-		RFID=${REST%% *};   HWINFO=${REST#* }
-		RF_FILE=${RF_FILE##*/}	# config_file is an absolute vendor path
-		echo "Modem: $IDS -> rfid=$RFID hwinfo=$HWINFO $RF_FILE"
-
-		# What the firmware wants to know about the board: version, project,
-		# revision, major, minor, modem SKU, modem hardware, 3 words for
-		# flags, RF sub-ID, RF configuration and 4 reserved words, of which
-		# the vendor's daemon uses three.  Then both IMEIs, and their
-		# signature.
-		{
-			put_le32 1
-			put_le32 "$PLATFORM"
-			put_le32 "$HWINFO"
-			put_le32 "$MAJOR"
-			put_le32 "$MINOR"
-			put_le32 "$RF_SKU"
-			put_le32 "$MODEM_HW"
-			put_le32 0
-			put_le32 0
-			put_le32 0
-			put_le32 "$RF_SUB"
-			put_le32 "$RFID"
-			put_le32 "$PRODUCT"
-			put_le32 "$BOARD"
-			put_le32 "$VARIANT"
-			put_le32 0
-			put_str 16 "$IMEI1"
-			put_str 16 "$IMEI2"
-			put_str 65 "$CPSHA"
-		} > "$FW/handover.bin.new"
-
-		# Without all of it the modem does not work, so then rather keep
-		# what an earlier boot has made.
-		if [ "${#IMEI1}" -eq 15 ] && [ "${#CPSHA}" -eq 64 ] &&
-		   [ "$(wc -c < "$FW/handover.bin.new")" -eq 161 ]; then
-			mv "$FW/handover.bin.new" "$FW/handover.bin"
-		else
-			rm -f "$FW/handover.bin.new"
-			echo "Modem: WARNING no IMEI or cpsha; handover.bin not staged"
-		fi
-
-		# config_file has no suffix but the partition ships RF_CFG_*.gz;
-		# the firmware loader only auto-decompresses xz/zstd, so normalise
-		# to raw here.  Accept either the .gz or a raw drop-in.
-		if [ -r "$IMAGES/$RF_FILE.gz" ]; then
-			gunzip -c "$IMAGES/$RF_FILE.gz" > "$FW/rf_cfg.bin"
-		elif [ -r "$IMAGES/$RF_FILE" ]; then
-			if [ "$(od -An -tx1 -N2 "$IMAGES/$RF_FILE" | tr -d ' ')" = "1f8b" ]; then
-				gunzip -c "$IMAGES/$RF_FILE" > "$FW/rf_cfg.bin"
-			else
-				cp "$IMAGES/$RF_FILE" "$FW/rf_cfg.bin"
-			fi
-		else
-			echo "Modem: WARNING $RF_FILE(.gz) missing; rf_cfg.bin not staged"
-		fi
+	# Without all of it the modem does not work, so then rather keep what an
+	# earlier boot has made.
+	if [ "${#IMEI1}" -eq 15 ] && [ "${#CPSHA}" -eq 64 ] &&
+	   [ "$(wc -c < "$FW/handover.bin.new")" -eq 161 ]; then
+		mv "$FW/handover.bin.new" "$FW/handover.bin"
 	else
-		echo "Modem: WARNING no config_table row matches this unit ($IDS)"
+		rm -f "$FW/handover.bin.new"
+		echo "Modem: WARNING no IMEI or cpsha; handover.bin not staged"
 	fi
 else
-	echo "Modem: WARNING no HW ids (chosen/plat, bootconfig, board_ids) or hardware_config.json"
+	echo "Modem: WARNING no board identifiers (chosen/plat, board_ids)"
 fi
 
 # ---------------------------------------------------------------------------
@@ -363,16 +284,8 @@ if [ -r "$KEPLER" ]; then
 	# Settings in gps.cfg
 	set_cfg 0x00c 4 0x80008001	# RF misc control
 	set_cfg 0x018 4 0x00020046	# aiding sources
-	case "$FW" in
-	*s5300)
-		set_cfg 0x01c 4 0x5	# MEMS data
-		set_cfg 0x20e 2 0x602f	# constellations
-		;;
-	*)
-		set_cfg 0x01c 4 0x25
-		set_cfg 0x20e 2 0x60ff
-		;;
-	esac
+	set_cfg 0x01c 4 0x5		# MEMS data
+	set_cfg 0x20e 2 0x602f		# constellations
 	set_cfg 0x233 1 0x24		# reference clock control
 	set_cfg 0x23c 4 1		# scheduling
 	set_cfg 0x257 1 1		# DCXO crystal type
@@ -382,25 +295,10 @@ if [ -r "$KEPLER" ]; then
 	set_cfg 0x348 4 20		# VDR high end time
 	set_cfg 0x34c 4 20		# VDR low end time
 	set_cfg 0x37d 1 2		# UBSAN
-	set_cfg 0x380 4 2		# NTN
-	set_cfg 0x384 4 0		# SPI option
 	set_cfg 0x38c 1 1		# timemark
-	set_cfg 0x3ba 1 1		# hibernate monitor
-	set_cfg 0x3bb 1 1		# custom navigation options
-	set_cfg 0x3bc 1 1		# CN0 filter mode
 
-	# SDL bypass and measurement corrections on, MTPL off
-	set_cfg 0x02c 4 $((($(le32 "$KCFG" 44) & ~0x2) | 0x401))
-
-	# Delays of the antenna paths, which are a calibration of the board
-	case "$(tr '\0' ' ' < /proc/device-tree/compatible)" in
-	*google,tokay*)  GPS=12368 BDS=164 L5=105888 ;;
-	*google,caiman*) GPS=12371 BDS=123 L5=105888 ;;
-	*)               GPS=12378 BDS=168 L5=105902 ;;
-	esac
-	set_cfg 0x29a 2 "$GPS"
-	set_cfg 0x30e 2 "$BDS"
-	set_cfg 0x31c 4 "$L5"
+	# SDL bypass, MTPL and measurement corrections on
+	set_cfg 0x02c 4 $(($(le32 "$KCFG" 44) | 0x403))
 fi
 
 echo "Modem setup complete. Proceeding to switch_root."
