@@ -1,0 +1,81 @@
+From: Trijal Saha <trijalsaha2012@gmail.com>
+Date: Mon, 28 Dec 2026 14:50:00 -0500
+Subject: [PATCH] Take photos at the size the camera takes photos at
+
+A photo is a frame of the viewfinder, so it had the size of the
+viewfinder: 1920x1440 on a camera that takes pictures of 4000x3000.
+
+Where the frames stay in the camera's buffers, a larger viewfinder costs
+the CPU nothing. Have it at the size that the camera gives for still
+captures there.
+
+Take one frame for a photo rather than five. Only the first one was
+used, and each has to be converted. Save it with a quality of 90 rather
+than 50, which blurred fine detail.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+diff -ruN a/src/plasmacamera/worker.cpp b/src/plasmacamera/worker.cpp
+--- a/src/plasmacamera/worker.cpp	2026-12-28 14:39:22.573619922 -0500
++++ b/src/plasmacamera/worker.cpp	2026-12-28 14:39:22.580188715 -0500
+@@ -10,6 +10,9 @@
+ #include <cmath>
+ #include <cstring>
+ 
++// Frames taken for a photo. It is made from the first one, and each takes long to convert
++static constexpr qsizetype stillCaptureFrameCount = 1;
++
+ static const QMap<libcamera::PixelFormat, QImage::Format> NATIVE_FORMATS{
+     {libcamera::formats::ABGR8888, QImage::Format_RGBX8888},
+     {libcamera::formats::XBGR8888, QImage::Format_RGBX8888},
+@@ -186,15 +189,15 @@
+     if (m_mode == CaptureMode::StillImage) {
+         const QMutexLocker lock(&m_stillCaptureFramesMutex);
+ 
+-        if (m_stillCaptureFrames.length() >= 5) {
++        if (m_stillCaptureFrames.length() >= stillCaptureFrameCount) {
+             return;
+         }
+ 
+         // Add image to frames used for shot
+         m_stillCaptureFrames.enqueue(m_image.copy());
+ 
+-        // Once we reach 5 frames, emit the photo
+-        if (m_stillCaptureFrames.length() == 5) {
++        // Once we have all frames, emit the photo
++        if (m_stillCaptureFrames.length() == stillCaptureFrameCount) {
+             setMode(CaptureMode::ViewFinder);
+             Q_EMIT stillCaptureFrames(m_stillCaptureFrames);
+         }
+@@ -538,6 +541,16 @@
+ 
+     qDebug() << "Viewfinder configuration is: " << streamConfig.toString();
+ 
++    // Photos are frames of the viewfinder, so have it at the size the camera takes photos at. Only where
++    // the frames stay in the camera's buffers: the CPU is too slow to convert or copy all of that
++    if (!m_streamSize.isValid() && CameraFrame::supportsDmaBuf()
++        && (streamConfig.pixelFormat == libcamera::formats::NV12 || streamConfig.pixelFormat == libcamera::formats::NV21)) {
++        const auto stillConfig = m_camera->generateConfiguration({libcamera::StreamRole::StillCapture});
++        if (stillConfig && !stillConfig->empty()) {
++            streamConfig.size = stillConfig->at(0).size;
++        }
++    }
++
+     // Validate config
+     // Frames left in the camera's buffers keep them while the viewfinder and the recorder use them:
+     // have enough that the camera always has some to fill
+diff -ruN a/src/plasmacameramanager.cpp b/src/plasmacameramanager.cpp
+--- a/src/plasmacameramanager.cpp	2026-12-28 14:39:22.573657392 -0500
++++ b/src/plasmacameramanager.cpp	2026-12-28 14:39:22.580234435 -0500
+@@ -617,9 +617,9 @@
+     transform.rotate(outputOrientationDegrees());
+     image = image.transformed(transform);
+ 
+-    // TODO: set format and quality
++    // TODO: set format
+     qDebug() << "saving image to " << fileName;
+-    const bool res = image.save(&file, "JPEG", 50);
++    const bool res = image.save(&file, "JPEG", 90);
+     if (!res) {
+         setError(0, ResourceError, QStringLiteral("Could not save to file: %1").arg(fileName));
+     }

@@ -1,0 +1,25 @@
+From: Trijal Saha <trijalsaha2012@gmail.com>
+Date: Mon, 28 Dec 2026 15:10:00 -0500
+Subject: [PATCH] Open the camera at 1x
+
+Resetting the settings took the least zoom, which was 1x until a camera
+could have a lens wider than its main one. Such a camera then opened at
+0.5x, with its ultra-wide lens.
+
+Reset the zoom to 1x, within the limits of the camera.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+diff -ruN a/src/plasmacamera/settings.cpp b/src/plasmacamera/settings.cpp
+--- a/src/plasmacamera/settings.cpp	2026-12-28 14:56:31.379542828 -0500
++++ b/src/plasmacamera/settings.cpp	2026-12-28 14:56:31.375026624 -0500
+@@ -234,7 +234,8 @@
+ 
+ void Settings::reset()
+ {
+-    m_zoom = m_limits.minZoom;
++    // Not the least zoom, which is below 1x on a camera with a lens wider than its main one
++    m_zoom = std::clamp(1.0f, m_limits.minZoom, m_limits.maxZoom);
+     unSetAeEnable();
+     unSetExposureValue();
+     unSetAfWindow();
