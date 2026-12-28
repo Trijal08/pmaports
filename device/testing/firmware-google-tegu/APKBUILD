@@ -1,12 +1,13 @@
 maintainer="Trijal Saha <trijalsaha2012@gmail.com>"
 pkgname=firmware-google-tegu
 pkgver=20260627
-pkgrel=10
+pkgrel=11
 pkgdesc="Firmware for Google Pixel 9a"
 subpackages="
 	$pkgname-brcm_a3
 	$pkgname-modem
 	$pkgname-aoc
+	$pkgname-audio
 	$pkgname-haptics
 	$pkgname-mfc
 	$pkgname-tpu
@@ -42,6 +43,10 @@ source="
 	initramfs_setup_modemfw.sh
 	initramfs_setup_serialnumber.sh
 	aosp-carrier-defaults.txt
+	pp_0210_a.bin
+	pp_0210_b.bin
+	L-tas2572RCA1.bin
+	R-tas2572RCA1.bin
 "
 builddir="$srcdir/$_repository-$_commit"
 
@@ -219,6 +224,29 @@ aoc() {
 	rsync -a --chmod=D755,F644 "$builddir"/proprietary/vendor/etc/sensors/registry/ "$subpkgdir/usr/lib/firmware/google/usf/tegu/"
 }
 
+audio() {
+	pkgdesc="Google Pixel 9a speaker amplifier and protection firmware"
+
+	# What the TAS2572 amplifiers are set up with, one file for each. The
+	# driver looks for them in the root of the firmware directory.
+	install -Dm644 "$srcdir"/L-tas2572RCA1.bin "$srcdir"/R-tas2572RCA1.bin \
+		-t "$subpkgdir/usr/lib/firmware/"
+
+	# Tuning of the speaker protection in the AoC
+	install -Dm644 "$builddir"/proprietary/vendor/firmware/ti_sp_tuning.bin \
+		"$subpkgdir/usr/lib/firmware/google/tegu/ti_sp_tuning.bin"
+
+	# Processing after the protection. Android builds these at runtime, so
+	# they are not in the vendor import; they come from a stock phone.
+	install -Dm644 "$srcdir"/pp_0210_a.bin "$srcdir"/pp_0210_b.bin \
+		-t "$subpkgdir/usr/lib/firmware/google/tegu/"
+
+	# The calibration is different for each phone and lives in its persist
+	# partition, which initramfs_setup_modemfw.sh mounts read-only.
+	ln -s ../../samsung/s5300/persist/audio/speaker.cal \
+		"$subpkgdir/usr/lib/firmware/google/tegu/speaker.cal"
+}
+
 haptics() {
 	pkgdesc="Google Pixel 9a Haptics CS40L26 DSP/Protection firmware"
 
@@ -262,4 +290,8 @@ e57b69c6e1e94affda1e6dd80a7cf2423c913cf5930950f42bad66664db1e0fa075934e423918ab3
 a1e38719fdee0a7f085b06af48ea0b2d2dd8b1e1d31b9bdf9d3e39b213e526c51c1f4efe134b5e253c9f22988ae3adfcc98ec40275a2df0f9fed652dd21d215a  initramfs_setup_modemfw.sh
 fc9efd3b47301e2bb9d1f6107c641d34269ee291b4e36c284663f2fd5abf66b6faecbb382d40dd69e1a1bcf9e920dd151a85ad6d2d1abeeb81ab225fc94558b1  initramfs_setup_serialnumber.sh
 b0ab040928d08c59723088484ecec950a2b0f0605f91f240139a2511fc1110dc2fa934851dfa980a43343341366637c7a8406712d0fb844b911999d83e550122  aosp-carrier-defaults.txt
+309e9e3a61cbeeb5c96aad391c309c85ea28d4181b48602670ce13e6ec1705dd5c4240a94e23a5f227ca44c52947655a7b6405b7730e9dc8f353fe39a5787f0e  pp_0210_a.bin
+c168e59bf4ae469ae51e31e1f5e20f0f81b10210ee4e72d538a5ce122419b125231665967e7da44fd44d89f5966140e696bd21dd75173a4afd6d0710f795c566  pp_0210_b.bin
+8b830066fc907a54ad981006d8906ebb6a402a22ee2d16bd20cb88c4384506d45d6c9f5cce49093d80b8b2ffd8291166de31808198a23cf86bdb5381199d550a  L-tas2572RCA1.bin
+a017c2ca4816131c943da67d2ddf28d0adf000ed44936084c894b463a2cb236f7123b7bd2480cd4f02533cac73bc4de0a4682f606aef0781d42beeb7d9608eb7  R-tas2572RCA1.bin
 "
