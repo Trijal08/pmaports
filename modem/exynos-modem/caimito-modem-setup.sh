@@ -10,6 +10,11 @@ mkdir -p "$VAR_DIR" "$FW_ROOT"
 SLOT=$(sed -n 's/.*androidboot.slot_suffix=_\([ab]\).*/\1/p' /proc/cmdline)
 SLOT=${SLOT:-a}
 
+# The model of the modem, as the device tree has it
+MODEM=$(find /sys/firmware/devicetree/base -name compatible -exec cat {} + |
+	tr '\0' '\n' | sed -n 's/^samsung,\(s[0-9]*\)-modem$/\1/p' | head -n1)
+MODEM=${MODEM:-s5400}
+
 dev() {
 	echo "/dev/disk/by-partlabel/$1"
 }
@@ -39,8 +44,8 @@ fi
 
 # Stage modem image and setup system firmware link
 dd if="$(dev modem_$SLOT)" of="${VAR_DIR}/modem.bin" bs=4M status=none
-mkdir -p "${SYS_FW}/exynos/s5400"
-ln -sf "${VAR_DIR}/modem.bin" "${SYS_FW}/exynos/s5400/modem.bin"
+mkdir -p "${SYS_FW}/exynos/${MODEM}"
+ln -sf "${VAR_DIR}/modem.bin" "${SYS_FW}/exynos/${MODEM}/modem.bin"
 
 if [ -w /sys/module/firmware_class/parameters/path ]; then
 	echo -n "${SYS_FW}" > /sys/module/firmware_class/parameters/path

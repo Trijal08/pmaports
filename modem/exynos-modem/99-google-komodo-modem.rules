@@ -3,6 +3,10 @@
 # timeout.
 ACTION=="add|change", SUBSYSTEM=="wwan", KERNEL=="wwan*", TAG+="systemd"
 
+# The firmware directory and the names below have the model of the modem.
+SUBSYSTEM=="wwan|net", DRIVERS=="s5xxx-modem", ATTRS{of_node/compatible}=="samsung,s5300-modem", ENV{.MODEM}="s5300"
+SUBSYSTEM=="wwan|net", DRIVERS=="s5xxx-modem", ATTRS{of_node/compatible}=="samsung,s5400-modem", ENV{.MODEM}="s5400"
+
 # ID_MM_SIT_PROXY routes the samsung-sit plugin through sit-proxy's socket
 # instead of owning the node, so mm-sit-tool can be used while ModemManager is
 # running. If the proxy is not answering the plugin warns and takes the node.
@@ -21,7 +25,7 @@ ACTION=="add|change", SUBSYSTEM=="wwan", KERNEL=="wwan*", TAG+="systemd"
 # database -- no carrier APN list, no IMS config, and every bearer failing.
 ACTION=="add|change", SUBSYSTEM=="wwan", KERNEL=="wwan*sit*", \
   ENV{ID_MM_DEVICE_PROCESS}="1", ENV{ID_MM_PORT_TYPE_SIT}="1", ENV{ID_MM_SIT_PROXY}="1", \
-  ENV{ID_MM_SIT_CARRIER_CONFIG_DIRECTORY}="/lib/firmware/google/s5400/carrierconfig"
+  ENV{ID_MM_SIT_CARRIER_CONFIG_DIRECTORY}="/lib/firmware/google/$env{.MODEM}/carrierconfig"
 
 # The device identity the CP puts in its IMS configuration, and from which the
 # SIP User-Agent is built. Left to the running system these come out as the
@@ -110,7 +114,7 @@ SUBSYSTEM!="wwan|net", GOTO="google_komodo_modem_end"
 # The driver creates the network interface of the first PDP context only. Give it
 # the name that the plugin expects, and create the others. ModemManager would
 # take them for links that it has to create itself, so tell it that they are not.
-ACTION=="add", SUBSYSTEM=="net", DRIVERS=="s5xxx-modem", KERNEL=="wwan*", NAME="rmnet0", ENV{ID_MM_PHYSDEV_UID}="s5400-$id-stack0", RUN+="/usr/libexec/exynos-modem-links $id"
+ACTION=="add", SUBSYSTEM=="net", DRIVERS=="s5xxx-modem", KERNEL=="wwan*", NAME="rmnet0", ENV{ID_MM_PHYSDEV_UID}="$env{.MODEM}-$id-stack0", RUN+="/usr/libexec/exynos-modem-links $id"
 SUBSYSTEM=="net", DRIVERS=="s5xxx-modem", ENV{ID_MM_PORT_WWAN_STATIC_LINK}="1"
 
 # ID_MM_SIT_ESCALATE_ATTACH_TO_IMS: may a 2253 on this stack's IMS PDN take the
@@ -126,10 +130,10 @@ SUBSYSTEM=="net", DRIVERS=="s5xxx-modem", ENV{ID_MM_PORT_WWAN_STATIC_LINK}="1"
 # NetworkManager had brought its bearer up, so the plugin's "don't escalate over
 # a live connection" guard never saw a connection to protect -- and the device
 # ended up with no data on either SIM and no VoLTE either.
-SUBSYSTEM=="wwan", DRIVERS=="s5xxx-modem", KERNEL=="wwan*sit0", ENV{ID_MM_PHYSDEV_UID}="s5400-$id-stack0", ENV{ID_MM_SIT_LOGICAL_STACK}="0", ENV{ID_MM_SIT_ESCALATE_ATTACH_TO_IMS}="1"
-SUBSYSTEM=="wwan", DRIVERS=="s5xxx-modem", KERNEL=="wwan*sit1", ENV{ID_MM_PHYSDEV_UID}="s5400-$id-stack1", ENV{ID_MM_SIT_LOGICAL_STACK}="1"
-SUBSYSTEM=="net", DRIVERS=="s5xxx-modem", KERNEL=="rmnet[0-9]|rmnet1[0-4]", ENV{ID_MM_PHYSDEV_UID}="s5400-$id-stack0"
-SUBSYSTEM=="net", DRIVERS=="s5xxx-modem", KERNEL=="rmnet1[5-9]|rmnet2[0-9]", ENV{ID_MM_PHYSDEV_UID}="s5400-$id-stack1"
-SUBSYSTEM=="wwan", DRIVERS=="s5xxx-modem", KERNEL=="wwan*at*", ENV{ID_MM_PHYSDEV_UID}="s5400-$id-stack0"
+SUBSYSTEM=="wwan", DRIVERS=="s5xxx-modem", KERNEL=="wwan*sit0", ENV{ID_MM_PHYSDEV_UID}="$env{.MODEM}-$id-stack0", ENV{ID_MM_SIT_LOGICAL_STACK}="0", ENV{ID_MM_SIT_ESCALATE_ATTACH_TO_IMS}="1"
+SUBSYSTEM=="wwan", DRIVERS=="s5xxx-modem", KERNEL=="wwan*sit1", ENV{ID_MM_PHYSDEV_UID}="$env{.MODEM}-$id-stack1", ENV{ID_MM_SIT_LOGICAL_STACK}="1"
+SUBSYSTEM=="net", DRIVERS=="s5xxx-modem", KERNEL=="rmnet[0-9]|rmnet1[0-4]", ENV{ID_MM_PHYSDEV_UID}="$env{.MODEM}-$id-stack0"
+SUBSYSTEM=="net", DRIVERS=="s5xxx-modem", KERNEL=="rmnet1[5-9]|rmnet2[0-9]", ENV{ID_MM_PHYSDEV_UID}="$env{.MODEM}-$id-stack1"
+SUBSYSTEM=="wwan", DRIVERS=="s5xxx-modem", KERNEL=="wwan*at*", ENV{ID_MM_PHYSDEV_UID}="$env{.MODEM}-$id-stack0"
 
 LABEL="google_komodo_modem_end"

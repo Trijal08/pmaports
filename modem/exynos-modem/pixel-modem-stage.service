@@ -1,5 +1,5 @@
 [Unit]
-Description=Stage Exynos S5400 Firmware and Handover Blobs
+Description=Stage Exynos Modem Firmware and Handover Blobs
 DefaultDependencies=no
 After=local-fs.target
 Before=exynos-modem.service
