@@ -2,7 +2,7 @@ maintainer="Trijal Saha <trijalsaha2012@gmail.com>"
 pkgname=soc-google
 pkgdesc="Common package for Google Tensor devices"
 pkgver=10
-pkgrel=4
+pkgrel=5
 url="https://postmarketos.org"
 license="BSD-3-Clause"
 arch="aarch64"
@@ -33,6 +33,7 @@ source="
 	80-pixel-camera-calibration.preset
 	50-soc-google.conf
 	60-camera-sensors.rules
+	61-aoc-gesture-wake.hwdb
 "
 builddir="$srcdir/$_repository-$_commit"
 
@@ -58,6 +59,10 @@ package() {
 
 	install -Dm644 "$srcdir/60-camera-sensors.rules" \
 		-t "$pkgdir/usr/lib/udev/rules.d"
+
+	# KWin does not turn the display on for the key of the wake gestures
+	install -Dm644 "$srcdir/61-aoc-gesture-wake.hwdb" \
+		-t "$pkgdir/usr/lib/udev/hwdb.d"
 }
 
 gbootctl_systemd() {
@@ -112,4 +117,5 @@ a964067bc395e0d9d65837b25f4e9bdb6b12ae6d214cec3dd344d287b4f34d5898e13da5f1f038de
 48c3e70d4beb49dba7f5a031df4af085b585d358cac2be612e1d016c1f7070bffd2498007db928d7a58d3c36997f0bcaaa1d3371d8653ec3765660a0c6711075  80-pixel-camera-calibration.preset
 cbadff811d8aa26e6bfbd95a24de2bfb6f391c2f9355be146cdf32f834a4a0dad8dbda802469818b8bee82b9433dd7775dc705bb85a4d964a434da72cc8f27aa  50-soc-google.conf
 43b2ff31b74f8fba4e1a3d44120378afb664de2e8d90b02edd3f44662c9c2ccca1e79208373c345138fe55c11ed4fb5374ad8143970546e357112ea4347d6325  60-camera-sensors.rules
+137741c67daf8a63ddf03328448ebc654d7fb716d897ed2cf883b7bdf980a91b0b997576131d19a935acdb9a0b16b9abff3ca01719250a17c8a595f66061fac0  61-aoc-gesture-wake.hwdb
 "
