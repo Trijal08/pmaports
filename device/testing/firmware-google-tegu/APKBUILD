@@ -1,7 +1,7 @@
 maintainer="Trijal Saha <trijalsaha2012@gmail.com>"
 pkgname=firmware-google-tegu
 pkgver=20260627
-pkgrel=9
+pkgrel=10
 pkgdesc="Firmware for Google Pixel 9a"
 subpackages="
 	$pkgname-brcm_a3
@@ -102,23 +102,23 @@ modem() {
 	echo "$_oid  $srcdir/modem.img" | sha256sum -c - >/dev/null \
 		|| die "modem.img does not match its LFS oid"
 
-	install -d "$subpkgdir/usr/lib/firmware/google/s5300/modem/"
-	debugfs -R "rdump images $subpkgdir/usr/lib/firmware/google/s5300/modem" "$srcdir"/modem.img
+	install -d "$subpkgdir/usr/lib/firmware/samsung/s5300/modem/"
+	debugfs -R "rdump images $subpkgdir/usr/lib/firmware/samsung/s5300/modem" "$srcdir"/modem.img
 	# debugfs exits 0 even when it cannot open the image, so the result has to
 	# be checked or the package silently ships an empty modem/ directory.
 	# -s also proves the images/default symlink (carried in from the image)
 	# resolved.
-	[ -s "$subpkgdir/usr/lib/firmware/google/s5300/modem/images/default/modem.bin" ] \
+	[ -s "$subpkgdir/usr/lib/firmware/samsung/s5300/modem/images/default/modem.bin" ] \
 		|| die "modem.bin was not extracted from modem.img"
-	chown -R root:root "$subpkgdir/usr/lib/firmware/google/s5300/modem/images"
+	chown -R root:root "$subpkgdir/usr/lib/firmware/samsung/s5300/modem/images"
 
 	# Modem Partition Mounting Script
 	install -Dm755 "$srcdir"/initramfs_setup_modemfw.sh \
 		-t "$subpkgdir/usr/share/mkinitfs/hooks-cleanup/"
 
 	# Carrier config
-	install -d "$subpkgdir/usr/lib/firmware/google/s5300/carrierconfig/"
-	rsync -a --chmod=D755,F644 "$builddir"/proprietary/vendor/firmware/carrierconfig/ "$subpkgdir/usr/lib/firmware/google/s5300/carrierconfig/"
+	install -d "$subpkgdir/usr/lib/firmware/samsung/s5300/carrierconfig/"
+	rsync -a --chmod=D755,F644 "$builddir"/proprietary/vendor/firmware/carrierconfig/ "$subpkgdir/usr/lib/firmware/samsung/s5300/carrierconfig/"
 
 	# IMS configuration, converted from the factory image's own CarrierSettings
 	# protobufs. The samsung-sit plugin looks for ims.db beside cfg.db and treats
@@ -132,12 +132,12 @@ modem() {
 	carrier-settings-tool build-db \
 		"$builddir"/proprietary/product/etc/CarrierSettings \
 		"$srcdir"/aosp-carrier-defaults.txt \
-		"$subpkgdir/usr/lib/firmware/google/s5300/carrierconfig/ims.db"
-	chmod 644 "$subpkgdir/usr/lib/firmware/google/s5300/carrierconfig/ims.db"
+		"$subpkgdir/usr/lib/firmware/samsung/s5300/carrierconfig/ims.db"
+	chmod 644 "$subpkgdir/usr/lib/firmware/samsung/s5300/carrierconfig/ims.db"
 
 	# UE Cap config
-	install -d "$subpkgdir/usr/lib/firmware/google/s5300/uecapconfig/"
-	rsync -a --chmod=D755,F644 "$builddir"/proprietary/vendor/firmware/uecapconfig/ "$subpkgdir/usr/lib/firmware/google/s5300/uecapconfig/"
+	install -d "$subpkgdir/usr/lib/firmware/samsung/s5300/uecapconfig/"
+	rsync -a --chmod=D755,F644 "$builddir"/proprietary/vendor/firmware/uecapconfig/ "$subpkgdir/usr/lib/firmware/samsung/s5300/uecapconfig/"
 
 	# IMS configuration the vendor IMS service carries in its own assets
 	#
@@ -153,7 +153,7 @@ modem() {
 	# use for, and these are 744 KB of plain XML. Names are flattened on the
 	# way out -- sim_configuration_302.xml becomes sim/302.xml -- because the
 	# directory already says what they are.
-	local _ims="$subpkgdir/usr/lib/firmware/google/s5300/imsconfig"
+	local _ims="$subpkgdir/usr/lib/firmware/samsung/s5300/imsconfig"
 	local _apk="$builddir"/proprietary/system_ext/priv-app/ShannonIms/ShannonIms.apk
 	[ -f "$_apk" ] || die "ShannonIms.apk is missing from the vendor import"
 	rm -rf "$srcdir"/imsassets
@@ -204,7 +204,7 @@ modem() {
 
 	# GNSS Main Firmware Blob
 	install -Dm644 "$builddir"/proprietary/vendor/firmware/kepler.bin \
-		"$subpkgdir/usr/lib/firmware/google/s5300/kepler.bin"
+		"$subpkgdir/usr/lib/firmware/samsung/s5300/kepler.bin"
 }
 
 aoc() {
@@ -259,7 +259,7 @@ dsp() {
 sha512sums="
 038d173630a982c2178cd2844e0c2ee9207d84a77f5cca9dc16fe5a02016478dca76ff7beae63fdd2bfd565e2d76aab4717614c1a05ff049913e56fac96a4358  firmware-google-tegu-013868b309d68543ecab77fdf534ccfed0b19398.tar.gz
 e57b69c6e1e94affda1e6dd80a7cf2423c913cf5930950f42bad66664db1e0fa075934e423918ab3065a5f839a5061987dc35373e2980a03e55a84a8d867a7df  android_device_google_zumapro-5b600fad550570735c4d0a68b51f692ff74d3e73.tar.gz
-76118be4b9564115da1b824eec1bd70e0ea23c87f37f8a75dd29b673af4e88451786284924eb77d37f14b055aac7562c48bc9a36b68eac57ddd4bb483eaf1fdf  initramfs_setup_modemfw.sh
+a1e38719fdee0a7f085b06af48ea0b2d2dd8b1e1d31b9bdf9d3e39b213e526c51c1f4efe134b5e253c9f22988ae3adfcc98ec40275a2df0f9fed652dd21d215a  initramfs_setup_modemfw.sh
 fc9efd3b47301e2bb9d1f6107c641d34269ee291b4e36c284663f2fd5abf66b6faecbb382d40dd69e1a1bcf9e920dd151a85ad6d2d1abeeb81ab225fc94558b1  initramfs_setup_serialnumber.sh
 b0ab040928d08c59723088484ecec950a2b0f0605f91f240139a2511fc1110dc2fa934851dfa980a43343341366637c7a8406712d0fb844b911999d83e550122  aosp-carrier-defaults.txt
 "

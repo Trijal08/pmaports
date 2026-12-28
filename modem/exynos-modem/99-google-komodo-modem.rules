@@ -25,7 +25,7 @@ SUBSYSTEM=="wwan|net", DRIVERS=="s5xxx-modem", ATTRS{of_node/compatible}=="samsu
 # database -- no carrier APN list, no IMS config, and every bearer failing.
 ACTION=="add|change", SUBSYSTEM=="wwan", KERNEL=="wwan*sit*", \
   ENV{ID_MM_DEVICE_PROCESS}="1", ENV{ID_MM_PORT_TYPE_SIT}="1", ENV{ID_MM_SIT_PROXY}="1", \
-  ENV{ID_MM_SIT_CARRIER_CONFIG_DIRECTORY}="/lib/firmware/google/$env{.MODEM}/carrierconfig"
+  ENV{ID_MM_SIT_CARRIER_CONFIG_DIRECTORY}="/lib/firmware/samsung/$env{.MODEM}/carrierconfig"
 
 # The device identity the CP puts in its IMS configuration, and from which the
 # SIP User-Agent is built. Left to the running system these come out as the

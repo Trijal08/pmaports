@@ -2,7 +2,7 @@
 # carrying the Samsung SIT, GIPC, AIMS and KEPLER GNSS work.
 # Maintainer: Steffen Deusch <steffen@deusch.me>
 pkgname="exynos-modem"
-pkgver=0.1.0_git20261227
+pkgver=0.1.0_git20261228
 pkgrel=0
 pkgdesc="Userspace daemon for the Exynos S5300/S5400 modem vendor channels"
 url="https://github.com/Trijal08/exynos-modem"
@@ -27,7 +27,7 @@ subpackages="
 "
 options="net"
 
-_commit="cf272b78f13a1997d74782f04a5eb2eba0341909"
+_commit="64869c16fbe39bd800f09712c9b94696e0118abc"
 source="
 	$pkgname-$_commit.tar.gz::$url/archive/$_commit.tar.gz
 	caimito-modem-setup.sh
@@ -42,6 +42,8 @@ source="
 	20-kepler-gnssd.conf
 	exynos-modem-properties.conf
 	99-kepler-gnssd.rules
+	50-modem-suspend.conf
+	60-modem-suspend.conf
 "
 builddir="$srcdir/$pkgname-$_commit"
 
@@ -100,6 +102,15 @@ package() {
 	# Called by these rules, creates the interfaces of the PDP contexts
 	install -Dm755 "$srcdir"/exynos-modem-links \
 		-t "$pkgdir/usr/libexec"
+
+	# Runs in place of systemd-sleep and goes back to sleep when the modem only
+	# woke the system to save its settings.
+	install -Dm755 target/release/modem-suspend \
+		-t "$pkgdir/usr/libexec"
+	install -Dm644 "$srcdir"/50-modem-suspend.conf \
+		-t "$pkgdir/usr/lib/systemd/system/systemd-suspend.service.d"
+	install -Dm644 "$srcdir"/60-modem-suspend.conf \
+		-t "$pkgdir/usr/lib/systemd/sleep.conf.d"
 
 	# Enable service by default in systemd multi-user target
 	install -dm755 "$pkgdir/usr/lib/systemd/system/multi-user.target.wants"
@@ -186,12 +197,12 @@ libsamsung_sit_ffi() {
 }
 
 sha512sums="
-e6771fcad9a9d944a4e53c77e727959bd51e39708d74a38b168436e6bd8129424745266f21006f214e4fbbd398fbd95756d3b8fb0647b0750d33d5e55a271f58  exynos-modem-cf272b78f13a1997d74782f04a5eb2eba0341909.tar.gz
+672ac914f2042ba0a39157d54d5a1b64f86298c7f8205bd3672328da06b8b3dd959c0f8ea726b21594366ea4bd18ddcb1ecc20e6169b90c4ef08fa06c8be915c  exynos-modem-64869c16fbe39bd800f09712c9b94696e0118abc.tar.gz
 e6af0f596caa58c3f93336db56613f8aee77d4bc7fc75b0cf4e7b796781ea586ba9a09df5cb812ddd71daef07659307270501a51f49fc5ae6a49e85d03dd19dc  caimito-modem-setup.sh
 5decbe722f277d8b07066590638d3f3c6da4c22d6710da238cf576b65eecb24e33b74a49e709cc4d2d8f3eccd31e836f85951a37cfd3e4cee48a17599bbf1b4e  pixel-modem-stage.service
 34b0caa7fbc93f50f8c6231605ff300cecce6103e95cb7d36333a2709d0e8ce02385e8047317d572cfe921ececefd0547954a491bafaba0361a609603272e137  exynos-modem.service
 afdba8af1f0e3bb4634c229e5ce51d796468a42f7d032347eef074b9a2ef8b86ceda18dd8b6b4b87f795e6f340c6ba2256bddf084b6ef6d4fb9faa5fae11dc61  sit-proxy.service
-9b844bef200c3af153beee5f48636beab660d12f59b5d3b6063663ae9623caa129dc9c80ae37b7506943e0ebaa389a191042538edece3d4cf8c471092b95ce92  99-google-komodo-modem.rules
+cd08ea16ec0171c244d45b14e4916c5ddb54f23d2515bd0269ce7d89956c22846bce4abf7673839ae07ef5751fc865c2740146b3e4464e8e964a3e4d42c3bf8c  99-google-komodo-modem.rules
 0afaf21b23f948cbed88b8f81aa7943627ef1193761cceb7767745693c87d97c44c2bde32104d80233c56a5d1f474aff1c2ef528aa81564d0b4ac31b6178a516  exynos-modem-links
 b38a627c7949a7a4a78f8b93b6b976169d42cd830e498a24ba2e3ad25bff7183b8af580c6303ee26fbe9614a7ac2dbcab9041a0f888c75ef2c355a6d494cd460  kepler-gnssd.service
 77d735417cfbc5a8f6c1ebd8c87250c5613bcf38e507d89be69e47fc2608e9e2e42f3ed7e69ba8c1a0f948b62ca51f6fc45df97f4dce22b00d5912ab0e4c2498  kepler-gnssd.sleep
@@ -199,4 +210,6 @@ ab41e4071a2791d0699d3c5d7fa00f87ff919e94c5bd24339b63d81e31aa9b528616fa5df469592a
 8f366cc98955472c908fbb042d8d3fb42019545b2a6c473d679d3078c17ba4de68ff6d9cb78e0494422a10bcf21ef9b05d98e4beac71509ee6a6a560e502f464  20-kepler-gnssd.conf
 4fa00aa444030f94089b6ecbbe62e9b48e85e39f1fda723df03d85660bfa8b8a0d2b76c3a8721880256354f34964f93054ffb23e8c46a866775e99b64357ed6d  exynos-modem-properties.conf
 14db4f785b0213dc79190a19c677586633db04dedf7650b387dc2562bb91caa038b1f09109dcd7ed837aa3e0eceb1310f30cd0d773f0c64ad2cf749d53052849  99-kepler-gnssd.rules
+edc231f28d34017468f825b15ec85f5e8e7465c8ccdb67cc7048af578014a7904dc841a381d22976bd61de2a985d091c6a72a423dda5e390450ef576ff8fe164  50-modem-suspend.conf
+92ab76d4a1bad11fe00421aed0f30b77d091fca69cc82b7d11e0d85919b13d985ff0d9c352fb4755003cd726999ad7aed92461b8b819414c1edfba546a9b25c2  60-modem-suspend.conf
 "
