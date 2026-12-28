@@ -52,7 +52,7 @@ example, when firmware files are specific to the device: unit-specific
 calibration data, region-specific WiFi or modem firmware files, etc. In those
 cases it is reasonable to load the firmware from e.g. the Android partition
 with those files. This can be done using
-[msm-firmware-loader](https://gitlab.postmarketos.org/postmarketOS/msm-firmware-loader),
+[msm-firmware-loader](https://gitlab.nura.eco/nura/msm-firmware-loader),
 which, despite the name, can be modified to suit other devices than just
 Qualcomm-based ones. Extremely space-constrained devices may also use this
 approach if required.

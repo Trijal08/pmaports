@@ -8,7 +8,7 @@ The previous system using deviceinfo variables had several limitations. First, b
 
 The new system addresses these issues by supporting both adding and removing specific kernel parameters, providing a clear configuration hierarchy with well-defined ordering, and allowing packages to define their own cmdline config without modifying shared defaults (similar to how initramfs files are handled).
 
-For details on the configuration file format, see `man 5 generate-kernel-cmdline` or the [online documentation](https://gitlab.postmarketos.org/postmarketOS/generate-kernel-cmdline/-/blob/main/docs/generate-kernel-cmdline.5.md).
+For details on the configuration file format, see `man 5 generate-kernel-cmdline` or the [online documentation](https://gitlab.nura.eco/nura/generate-kernel-cmdline/-/blob/main/docs/generate-kernel-cmdline.5.md).
 
 ## Migration from deviceinfo
 

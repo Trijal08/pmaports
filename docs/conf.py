@@ -21,7 +21,7 @@ myst_enable_extensions = ["colon_fence"]
 
 html_theme = "pmos"
 html_theme_options = {
-    "source_edit_link": "https://gitlab.postmarketos.org/postmarketOS/pmaports/-/blob/main/docs/{filename}",
+    "source_edit_link": "https://gitlab.nura.eco/nura/pmaports/-/blob/main/docs/{filename}",
 }
 
 # Set the explicit title of the HTML output

@@ -26,7 +26,7 @@ The hardware CI consists of the following building blocks:
   dependency of a DUT, then CI proceeds to create boot artifacts for the DUT
   using those newly-built packages. This step often makes use of helper
   functions in
-  [ci-common](https://gitlab.postmarketos.org/postmarketOS/ci-common/-/blob/ci-tron-integration/ci-tron/common.yml).
+  [ci-common](https://gitlab.nura.eco/nura/ci-common/-/blob/main/ci-tron/common.yml).
 * Definition of tests: how and what to test for a device is defined by a
   `gitlab-ci.yml.j2` jinja template under the device package folder. Those
   templates often include jobs from other places, since tests are usually

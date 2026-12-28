@@ -54,21 +54,21 @@ appear, but you will get a more a more tried and tested, solid experience.
 [2103]: https://nura.eco/blog/2021/03/31/v21.03-release/
 [2005]: https://nura.eco/blog/2020/05/31/three-years/#stable-release-channel
 
-[m38]: https://gitlab.postmarketos.org/groups/postmarketOS/-/milestones/38
-[m35]: https://gitlab.postmarketos.org/groups/postmarketOS/-/milestones/35
-[m33]: https://gitlab.postmarketos.org/groups/postmarketOS/-/milestones/33
-[m31]: https://gitlab.postmarketos.org/groups/postmarketOS/-/milestones/31
-[m29]: https://gitlab.postmarketos.org/groups/postmarketOS/-/milestones/29
-[m21]: https://gitlab.postmarketos.org/groups/postmarketOS/-/milestones/21
-[m19]: https://gitlab.postmarketos.org/groups/postmarketOS/-/milestones/19
-[m18]: https://gitlab.postmarketos.org/groups/postmarketOS/-/milestones/18
-[m16]: https://gitlab.postmarketos.org/groups/postmarketOS/-/milestones/16
-[m14]: https://gitlab.postmarketos.org/groups/postmarketOS/-/milestones/14
-[m12]: https://gitlab.postmarketos.org/groups/postmarketOS/-/milestones/12
-[m11]: https://gitlab.postmarketos.org/groups/postmarketOS/-/milestones/11
-[m9]: https://gitlab.postmarketos.org/groups/postmarketOS/-/milestones/9
-[m8]: https://gitlab.postmarketos.org/groups/postmarketOS/-/milestones/8
-[m2]: https://gitlab.postmarketos.org/groups/postmarketOS/-/milestones/2
+[m38]: https://gitlab.nura.eco/groups/nura/-/milestones/38
+[m35]: https://gitlab.nura.eco/groups/nura/-/milestones/35
+[m33]: https://gitlab.nura.eco/groups/nura/-/milestones/33
+[m31]: https://gitlab.nura.eco/groups/nura/-/milestones/31
+[m29]: https://gitlab.nura.eco/groups/nura/-/milestones/29
+[m21]: https://gitlab.nura.eco/groups/nura/-/milestones/21
+[m19]: https://gitlab.nura.eco/groups/nura/-/milestones/19
+[m18]: https://gitlab.nura.eco/groups/nura/-/milestones/18
+[m16]: https://gitlab.nura.eco/groups/nura/-/milestones/16
+[m14]: https://gitlab.nura.eco/groups/nura/-/milestones/14
+[m12]: https://gitlab.nura.eco/groups/nura/-/milestones/12
+[m11]: https://gitlab.nura.eco/groups/nura/-/milestones/11
+[m9]: https://gitlab.nura.eco/groups/nura/-/milestones/9
+[m8]: https://gitlab.nura.eco/groups/nura/-/milestones/8
+[m2]: https://gitlab.nura.eco/groups/nura/-/milestones/2
 
 ```{eval-rst}
 .. toctree::

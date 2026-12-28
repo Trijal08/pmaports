@@ -88,7 +88,7 @@ Requirements:
 * Close-to-mainline kernel
 * Kernel must pass `pmbootstrap kconfig check --community`, which includes
   working firewall
-  ([#1119](https://gitlab.postmarketos.org/postmarketOS/pmaports/-/issues/1119))
+  ([#1119](https://gitlab.nura.eco/nura/pmaports/-/work_items/1119))
 * Automatic kernel upgrades must work <!-- TODO: move the list below elsewhere
   and reference it to make this list shorter -->
   * When upgrading the kernel, the new kernel must be used on reboot
@@ -102,7 +102,7 @@ Requirements:
   * Testing their device and related fixing issues, according to the
     [timeline](https://wiki.nura.eco/wiki/Creating_a_release_branch#Timeline)
     (test yourself/coordinate with the
-    [Testing Team](https://wiki.postmarketos.org/wiki/Testing_Team); testing
+    [Testing Team](https://wiki.nura.eco/wiki/Testing_Team); testing
     one device per SoC is enough for community devices, but of course more is
     better)
 * Kernel must at least have been upgraded through 3 kernel releases
@@ -161,8 +161,8 @@ selected and built by entering the device codename. Although, doing this will di
 a warning with the reason why they have been archived.
 
 This category was formerly called *unmaintained*
-([!1912](https://gitlab.postmarketos.org/postmarketOS/pmaports/-/merge_requests/1912),
-[!5046](https://gitlab.postmarketos.org/postmarketOS/pmaports/-/merge_requests/5046)).
+([!1912](https://gitlab.nura.eco/nura/pmaports/-/merge_requests/1912),
+[!5046](https://gitlab.nura.eco/nura/pmaports/-/merge_requests/5046)).
 
 ## Official Images
 
@@ -215,7 +215,7 @@ straight to main.
 * Reviewers should verify that the device fulfills all requirements for the new
   category (see table above).
 * Reviewers should pay special attention to consistency issues, as outlined in
-  [postmarketos#24](https://gitlab.postmarketos.org/postmarketOS/postmarketos/-/issues/24).
+  [organizational#24](https://gitlab.nura.eco/nura/organizational/-/work_items/24).
 * Consistency issues/possible improvements in the existing features (not
   missing features) should be discussed and ideally fixed before merge.
   Consistency changes that require lots of work should be documented as issues
@@ -251,9 +251,9 @@ Merge requests moving a device to a lower category are subject to the standard
 
 ## See also
 
-* [postmarketos#25](https://gitlab.postmarketos.org/postmarketOS/postmarketos/-/issues/25) requirements for devices in main
-* [postmarketos#24](https://gitlab.postmarketos.org/postmarketOS/postmarketos/-/issues/24) requirements for devices in community
-* [postmarketos#16](https://gitlab.postmarketos.org/postmarketOS/postmarketos/-/issues/16)
+* [organizational#25](https://gitlab.nura.eco/nura/organizational/-/work_items/25) requirements for devices in main
+* [organizational#24](https://gitlab.nura.eco/nura/organizational/-/work_items/24) requirements for devices in community
+* [organizational#16](https://gitlab.nura.eco/nura/organizational/-/work_items/16)
  Increase visibility of actively maintained devices
-* [postmarketos#11](https://gitlab.postmarketos.org/postmarketOS/postmarketos/issues/11#get-serious-about-supported-devices)
+* [organizational#11](https://gitlab.nura.eco/nura/organizational/-/work_items/11#get-serious-about-supported-devices)
   Get serious about supported devices
