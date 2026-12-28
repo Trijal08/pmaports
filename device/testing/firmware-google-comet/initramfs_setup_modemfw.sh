@@ -6,10 +6,10 @@
 # nothing itself -- no CDT parse, no JSON, no gunzip, no tar builder -- so the
 # resolution, decompression and packing all happen here:
 #
-#   google/s5400/handover.bin       board identifiers, IMEIs and their signature
-#   google/s5400/rf_cfg.bin         this unit's RF_CFG image, decompressed
-#   google/s5400/replay_region.bin  replay archive packed from the live dds.bin
-#   google/s5400/kepler_config.bin  configuration of the GNSS receiver
+#   samsung/s5400/handover.bin       board identifiers, IMEIs and their signature
+#   samsung/s5400/rf_cfg.bin         this unit's RF_CFG image, decompressed
+#   samsung/s5400/replay_region.bin  replay archive packed from the live dds.bin
+#   samsung/s5400/kepler_config.bin  configuration of the GNSS receiver
 #
 # The replay archive carries an mtime and MAIN REJECTS A STALE ONE (it reaches
 # ONLINE and then self-disables a few seconds later without ever servicing the
@@ -17,7 +17,7 @@
 # in the package.
 set -e
 
-FW=/sysroot/lib/firmware/google/s5400
+FW=/sysroot/lib/firmware/samsung/s5400
 
 echo "Initializing early-boot modem storage mounts..."
 

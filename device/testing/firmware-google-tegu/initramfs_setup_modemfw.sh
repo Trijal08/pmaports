@@ -4,9 +4,9 @@
 # Stages the files the s5xxx_modem driver expects under fixed names.  The
 # driver deliberately parses nothing itself, so this happens here:
 #
-#   google/s5300/handover.bin       board identifiers, IMEIs and their signature
-#   google/s5300/replay_region.bin  replay archive packed from the live dds.bin
-#   google/s5300/kepler_config.bin  configuration of the GNSS receiver
+#   samsung/s5300/handover.bin       board identifiers, IMEIs and their signature
+#   samsung/s5300/replay_region.bin  replay archive packed from the live dds.bin
+#   samsung/s5300/kepler_config.bin  configuration of the GNSS receiver
 #
 # The replay archive carries an mtime and MAIN REJECTS A STALE ONE (it reaches
 # ONLINE and then self-disables a few seconds later without ever servicing the
@@ -23,7 +23,7 @@
 # belongs to this unit, and cannot be shipped.
 set -e
 
-FW=/sysroot/lib/firmware/google/s5300
+FW=/sysroot/lib/firmware/samsung/s5300
 
 echo "Initializing early-boot modem storage mounts..."
 
