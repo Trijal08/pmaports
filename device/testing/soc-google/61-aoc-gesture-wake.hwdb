@@ -1,0 +1,4 @@
+# KWin leaves the display off for the wakeup key, as some firmware sends it on
+# every resume. Any other key turns it on.
+evdev:name:AoC gesture wake:*
+ KEYBOARD_KEY_01=prog1
