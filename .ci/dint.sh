@@ -1,7 +1,7 @@
 #!/bin/sh -e
 # Description: Validate and lint deviceinfo files
 # Options: with-dot-git
-# https://postmarketos.org/pmb-ci
+# https://nura.eco/pmb-ci
 
 if [ "$(id -u)" = 0 ]; then
 	set -x

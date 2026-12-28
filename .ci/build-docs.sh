@@ -4,14 +4,14 @@
 # Description: create documentation with antora
 # Options: with-dot-git
 # Artifacts: build/site
-# https://postmarketos.org/pmb-ci
+# https://nura.eco/pmb-ci
 
 
 # Install dependencies
 if [ "$(id -u)" = 0 ]; then
 	set -x
 	apk -q add py3-pip make git
-	apk add dint --allow-untrusted --repository=https://mirror.postmarketos.org/postmarketos/main
+	apk add dint --allow-untrusted --repository=https://mirror.nura.eco/postmarketos/main
 	exec su "${TESTUSER:-build}" -c "sh -e $0"
 fi
 

@@ -52,7 +52,7 @@ def test_aports_ui():
 def test_aports_ui_service_manager():
     """
     Enforce we have valid systemd / openrc options in each UI package.
-    https://docs.postmarketos.org/pmaports/main/packaging/ui-packages/apkbuild-metadata.html
+    https://docs.nura.eco/pmaports/main/packaging/ui-packages/apkbuild-metadata.html
     """
     for path in pkgrepo_iglob("main/postmarketos-ui-*/APKBUILD"):
         opts = pmb.parse.apkbuild(path)["options"]

@@ -95,7 +95,7 @@ def test_aports_device_kernel():
             raise RuntimeError(
                 "Please use kernel subpackages instead of"
                 " multiple kernels in depends (see"
-                f" <https://postmarketos.org/devicepkg>): {path}"
+                f" <https://nura.eco/devicepkg>): {path}"
             )
 
 

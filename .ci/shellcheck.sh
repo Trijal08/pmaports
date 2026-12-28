@@ -2,7 +2,7 @@
 # Copyright 2023 Oliver Smith
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Description: lint all shell scripts
-# https://postmarketos.org/pmb-ci
+# https://nura.eco/pmb-ci
 
 DIR="$(cd "$(dirname "$0")/.." && pwd -P)"
 
