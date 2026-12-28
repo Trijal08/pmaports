@@ -1,5 +1,5 @@
 [Unit]
-Description=Exynos s5400 modem userspace services
+Description=Exynos modem userspace services
 Requires=pixel-modem-stage.service
 After=pixel-modem-stage.service network.target
 Before=ModemManager.service
@@ -21,7 +21,6 @@ ExecStart=/usr/sbin/exynos-modem --boot-dev none \
 	# It used to be the third, when the driver skipped 0x83.
 	--oem-gipc-dev /dev/wwan0oemipc3 \
 	--rfs-dev /dev/wwan0rfs0 \
-	--uecap-dir /lib/firmware/google/s5400/uecapconfig \
 	--state-dir /var/lib/exynos-modem \
 	--verbose
 StateDirectory=exynos-modem

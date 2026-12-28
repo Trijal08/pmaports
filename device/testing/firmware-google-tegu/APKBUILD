@@ -1,7 +1,7 @@
 maintainer="Trijal Saha <trijalsaha2012@gmail.com>"
 pkgname=firmware-google-tegu
 pkgver=20260627
-pkgrel=8
+pkgrel=9
 pkgdesc="Firmware for Google Pixel 9a"
 subpackages="
 	$pkgname-brcm_a3
@@ -205,9 +205,6 @@ modem() {
 	# GNSS Main Firmware Blob
 	install -Dm644 "$builddir"/proprietary/vendor/firmware/kepler.bin \
 		"$subpkgdir/usr/lib/firmware/google/s5300/kepler.bin"
-
-	# exynos-modem and its udev rules look for these files in google/s5400
-	ln -s s5300 "$subpkgdir/usr/lib/firmware/google/s5400"
 }
 
 aoc() {
