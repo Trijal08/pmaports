@@ -1,0 +1,14 @@
+[Unit]
+Description=Discard a hibernation image that was not resumed
+DefaultDependencies=no
+RequiresMountsFor=/boot
+Before=sysinit.target shutdown.target
+Conflicts=shutdown.target
+ConditionPathExists=/boot/hibernate.map
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/pixel-hibernate clean
+
+[Install]
+WantedBy=sysinit.target

@@ -1,0 +1,13 @@
+The kernel uses gs301 and gs401 for zuma and zumapro now.
+
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -29,6 +29,8 @@
+     b"google,gs201",
+     b"google,zuma",
+     b"google,zumapro",
++    b"google,gs301",
++    b"google,gs401",
+ ];
+ 
+ #[derive(Clone, Copy, Debug, Eq, PartialEq)]

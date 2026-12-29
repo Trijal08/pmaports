@@ -1,0 +1,8 @@
+[Unit]
+Description=Hibernated and resumed again
+Documentation=file:///usr/bin/pixel-hibernate
+# Reached after a successful resume. Units that have to do something then are
+# wanted by this target and ordered after it.
+Requires=pixel-hibernate.service
+After=pixel-hibernate.service
+StopWhenUnneeded=yes

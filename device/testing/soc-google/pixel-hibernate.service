@@ -1,0 +1,6 @@
+[Unit]
+Description=Hibernate
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/pixel-hibernate hibernate
