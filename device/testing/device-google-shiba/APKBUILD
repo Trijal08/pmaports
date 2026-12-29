@@ -1,7 +1,7 @@
 maintainer="Arjun Talekar <arjun22talekar@gmail.com>"
 pkgname=device-google-shiba
 pkgdesc="Google Pixel 8"
-pkgver=2
+pkgver=3
 pkgrel=0
 url="https://postmarketos.org"
 license="MIT"
@@ -57,7 +57,8 @@ depends="$depends
 	lpa-gtk
 "
 makedepends="devicepkg-dev"
-subpackages="$pkgname-audio $pkgname-cutouts $pkgname-haptics"
+subpackages="$pkgname-audio $pkgname-cutouts $pkgname-haptics $pkgname-power"
+install="$pkgname-power.pre-deinstall"
 source="
 	thermal-skin.rules
 	backlight.rules
@@ -78,6 +79,10 @@ source="
 	light-sensors.rules
 	modem-ims.rules
 	modem-private.conf
+	tuned-powersave.conf
+	tuned-powersave.sh
+	tuned-performance.conf
+	tuned-performance.sh
 "
 
 build() {
@@ -201,6 +206,23 @@ haptics() {
 		"$subpkgdir"/usr/share/feedbackd/themes/google,shiba.json
 }
 
+# Power Saver and Performance of the desktop. The profiles of tuned change next
+# to nothing here, or hold every core at the highest clock. A folder in /etc with
+# the same name goes before the one of tuned, so no file of tuned is touched.
+power() {
+	install_if="$pkgname=$pkgver-r$pkgrel tuned-ppd"
+	pkgdesc="$pkgdesc (power profiles)"
+
+	install -Dm644 "$srcdir"/tuned-powersave.conf \
+		"$subpkgdir"/etc/tuned/profiles/powersave/tuned.conf
+	install -Dm755 "$srcdir"/tuned-powersave.sh \
+		"$subpkgdir"/etc/tuned/profiles/powersave/script.sh
+	install -Dm644 "$srcdir"/tuned-performance.conf \
+		"$subpkgdir"/etc/tuned/profiles/throughput-performance/tuned.conf
+	install -Dm755 "$srcdir"/tuned-performance.sh \
+		"$subpkgdir"/etc/tuned/profiles/throughput-performance/script.sh
+}
+
 sha512sums="
 8bf656d21a4e3bc10e0c26c8947409582f591aa0487347f4da3a152199828a9a16482b6503ce1ccd7985e6413b9abe6d2378840f7b7ddf7904ca18293924df23  thermal-skin.rules
 e39b4195ca715b6ac0d49960b690a003bd7f908ef4948867e421f485a71d1f354007b73cc2cead2bd9836232c0418a47f35ac4f16b6e2757aed8a554891e8ec4  backlight.rules
@@ -221,4 +243,8 @@ d23260b65e1c8898009a184c8d78be846849f445a3565a47baf3f0e032df24d3383faec7f6c5eaaf
 95095c4c5a9a72c03068ef4eeddccaf5a2e5eb411c086a3f86d6dd030cef87e46727197247212e96e681014544974d7b3e287bdad7f05e4ec9380ce556ec64ca  light-sensors.rules
 5bcc132da5bf331ef1795e4f6518fe1f502f087f05876e459f55453be66eca02d58cef3a396d895007e4d5a04f491edc6a9494f9a858b7591db29c253d4689d0  modem-ims.rules
 80d170ce89003a6f56ac6dd79feedee9a4df0da611bd7b1d6738bc3ca3d68bf620b581d9499d9c48418b68942f47e9021650c570ebb6c60efa467c2ee156b633  modem-private.conf
+166536e8b8978ee53a6dc42b0a3b10567c7fbe3f2e703cea0bf187d62389f9d3af9558e7ec522dc3582ccaab4ef3179036e941fe0d280396f50f0cf2e5be0ade  tuned-powersave.conf
+9f19c5f59e40452f90537f4ac36293265d8d95237e6eac34e7795e044eb4878412b2f4e3a4c024bfa940a6e3ce211349e8f7d22657013f182fae50dffe915fee  tuned-powersave.sh
+94fcef82e3d6101d04b1ef1d0a3483838248ac9975c50c916d345ba071765136b7834d934a52245e400ed371580333e84db8bb02948819aa42e31272b840e8b3  tuned-performance.conf
+1b274177d9b3b1105fd515173c945aa6af4b9c59fdd92f0eb7d25d687bcc0f8b5ae3d6bb495b6f0210fa82395222d6cc20d7953662cdfb449b6bc95ce557cbc2  tuned-performance.sh
 "
