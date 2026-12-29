@@ -7,7 +7,7 @@ deviceinfo_name="Pixel 9 Pro"
 deviceinfo_manufacturer="Google"
 deviceinfo_codename="google-caiman"
 deviceinfo_year="2024"
-deviceinfo_dtb="exynos/google/zumapro-caiman"
+deviceinfo_dtb="exynos/google/gs401-caiman"
 deviceinfo_arch="aarch64"
 
 # Device related

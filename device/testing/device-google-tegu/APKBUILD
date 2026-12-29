@@ -2,7 +2,7 @@ maintainer="Trijal Saha <trijalsaha2012@gmail.com>"
 pkgname=device-google-tegu
 pkgdesc="Google Pixel 9a"
 pkgver=1
-pkgrel=9
+pkgrel=10
 url="https://postmarketos.org"
 license="MIT"
 arch="aarch64"
@@ -128,7 +128,7 @@ cutouts() {
 	pkgdesc="$pkgdesc (display cutout)"
 
 	install -Dm644 "$srcdir"/gmobile-cutout.conf \
-		"$subpkgdir"/usr/share/gmobile/display-panels/google,zumapro-tegu.json
+		"$subpkgdir"/usr/share/gmobile/display-panels/google,gs401-tegu.json
 
 	mkdir -p "$subpkgdir"/etc/environment.d
 	printf '%s\n' \
@@ -156,8 +156,8 @@ haptics() {
 
 sha512sums="
 8bf656d21a4e3bc10e0c26c8947409582f591aa0487347f4da3a152199828a9a16482b6503ce1ccd7985e6413b9abe6d2378840f7b7ddf7904ca18293924df23  thermal-skin.rules
-6be8bbddb3d0534a1da8a67310e77ca3bdb47d73df4cd8a8e867912b595e56faa4fe53c8b56270254d0bbbd5629d9f67d639a57b35c11156d593c235452b12bb  deviceinfo
-0b7876fc01f653e5e6035d5703f942926e79f57940908e5199c38597bdb1269994b7a4869c61321a5578aff85480351c386bd007d55c6b701eb6e87ef738e37f  kernel-cmdline.conf
+f07f02387156e77de07de6917e4b62804045ba7442e4560f8afba4e7c7a78edbabe3f087c33683ddbd9c7723d17f3e9fe2f762abd7b46410bf2af70567c230ca  deviceinfo
+f697b2ba6fcc9da88a51cfaf70d0cc937d6324d0e7a6382e4cc530139faad534eeb9c3cdebaa27d363537c916d664b19b4f0eb3cd26535b5eb3e6c6b7f754e84  kernel-cmdline.conf
 3405e5c291c5e1fbddafff73091a8fb0ba8fa4c16bfbd4883aa6556a558dcd36e6f524efaf12e3728450f7b7e9f66f0a67dcd2e6eef8d9cffaa48818667a479e  gmobile-cutout.conf
 0da8b49e2ea613a926ad372125df22d9658386abe8e5e5f3190567d7747b7e6ed87accfa1e58b8934ad04b823550445ba4bf7445c9e348c5590639eef390d412  feedbackd-cirrus.rules
 5bf8ff365a0aa720de9b56a53d9dc79996253d87d1d7acedf88bdad927990dbb76f3c4b12fd42af50ba8d0ffe7a17faefaf8c7c783c4865fe87dfb1aae623b0d  feedbackd-theme.json
