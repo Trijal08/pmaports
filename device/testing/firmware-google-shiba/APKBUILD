@@ -1,7 +1,7 @@
 maintainer="Arjun Talekar <arjun22talekar@gmail.com>"
 pkgname=firmware-google-shiba
 pkgver=20261228
-pkgrel=2
+pkgrel=3
 pkgdesc="Firmware for Google Pixel 8"
 subpackages="
 	$pkgname-brcm_d0
@@ -41,6 +41,7 @@ _commit="1f9f214170c71e87906073c7cafe101d060cf9a6"
 source="
 	$pkgname-$_commit.tar.gz::https://github.com/$_owner/$_repository/archive/$_commit.tar.gz
 	initramfs_setup_modemfw.sh
+	initramfs_wifi_cal.sh
 	aosp-carrier-defaults.txt
 "
 builddir="$srcdir/$_repository-$_commit"
@@ -64,6 +65,14 @@ brcm_d0() {
 	# NVRAM (plain text)
 	install -Dm644 "$builddir"/proprietary/vendor/firmware/bcmdhd.cal_ROW \
 		"$subpkgdir/usr/lib/firmware/brcm/brcmfmac4398d0-pcie.txt"
+
+	# The one of the American model with mmWave, which the hook puts in place
+	local _mmw="$builddir"/proprietary/vendor/firmware/bcmdhd.cal_MMW
+	if [ -s "$_mmw" ]; then
+		install -Dm644 "$_mmw" -t "$subpkgdir/usr/lib/firmware/brcm/"
+	fi
+	install -Dm755 "$srcdir"/initramfs_wifi_cal.sh \
+		-t "$subpkgdir/usr/share/mkinitfs/hooks-cleanup/"
 
 	# CLM Binary Blob
 	install -Dm644 "$builddir"/proprietary/vendor/firmware/bcmdhd_clm.blob_4398_d0 \
@@ -261,5 +270,6 @@ dsp() {
 sha512sums="
 106db3f82e8e3a90a968962124d8dad6e3375e0542810758f9d1b3ed801fc20828cf46654c90010064ce80911a8c66a6cf45cda08310cb1d6276d8de6948e455  firmware-google-shiba-1f9f214170c71e87906073c7cafe101d060cf9a6.tar.gz
 00a8cf4c830c4b207e981b6e6ef8f35bdef1668384d5860613cc2f1da68f18fbc2c53f04b104db217fcae86b2fabe27ab68f31bc4f0354c2682f460560748836  initramfs_setup_modemfw.sh
+efba2aeeb151b048f7e023de7e15177816f9d972308ad9b16dafc58981e1a0f7acebeb2c56aff6b417835701c0f7d2be1c5ba4688cb8fd348d4b9d81c2e7de33  initramfs_wifi_cal.sh
 b0ab040928d08c59723088484ecec950a2b0f0605f91f240139a2511fc1110dc2fa934851dfa980a43343341366637c7a8406712d0fb844b911999d83e550122  aosp-carrier-defaults.txt
 "
