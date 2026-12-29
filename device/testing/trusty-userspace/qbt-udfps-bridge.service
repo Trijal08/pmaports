@@ -2,6 +2,8 @@
 Description=Fingerprint bridge for tee-fprintd (Qualcomm ultrasonic sensor)
 Wants=qbt-udfps.service
 After=qbt-udfps.service
+# the bridge holds a session with the fingerprint TA, which a restart ends
+PartOf=qbt-udfps.service
 
 [Service]
 ExecStart=/usr/lib/qbt-udfps/qbt-udfps-bridge
