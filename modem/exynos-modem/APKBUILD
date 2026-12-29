@@ -2,7 +2,7 @@
 # carrying the Samsung SIT, GIPC, AIMS and KEPLER GNSS work.
 # Maintainer: Steffen Deusch <steffen@deusch.me>
 pkgname="exynos-modem"
-pkgver=0.1.0_git20261228
+pkgver=0.1.0_git20261229
 pkgrel=0
 pkgdesc="Userspace daemon for the Exynos S5300/S5400 modem vendor channels"
 url="https://github.com/Trijal08/exynos-modem"
@@ -27,7 +27,7 @@ subpackages="
 "
 options="net"
 
-_commit="64869c16fbe39bd800f09712c9b94696e0118abc"
+_commit="302cf2fc55da5025b651ef29d18f9252611d9620"
 source="
 	$pkgname-$_commit.tar.gz::$url/archive/$_commit.tar.gz
 	caimito-modem-setup.sh
@@ -197,7 +197,7 @@ libsamsung_sit_ffi() {
 }
 
 sha512sums="
-672ac914f2042ba0a39157d54d5a1b64f86298c7f8205bd3672328da06b8b3dd959c0f8ea726b21594366ea4bd18ddcb1ecc20e6169b90c4ef08fa06c8be915c  exynos-modem-64869c16fbe39bd800f09712c9b94696e0118abc.tar.gz
+4d8f1b44b5d9fa5ebd660b0a542ba59c3d82c88af5256b0ab109935f2d968d2a2d8551e905c27dd4d5a006b9d180e3ce9a746fa534c6c4c439a5e4d38f6a963f  exynos-modem-302cf2fc55da5025b651ef29d18f9252611d9620.tar.gz
 e6af0f596caa58c3f93336db56613f8aee77d4bc7fc75b0cf4e7b796781ea586ba9a09df5cb812ddd71daef07659307270501a51f49fc5ae6a49e85d03dd19dc  caimito-modem-setup.sh
 5decbe722f277d8b07066590638d3f3c6da4c22d6710da238cf576b65eecb24e33b74a49e709cc4d2d8f3eccd31e836f85951a37cfd3e4cee48a17599bbf1b4e  pixel-modem-stage.service
 34b0caa7fbc93f50f8c6231605ff300cecce6103e95cb7d36333a2709d0e8ce02385e8047317d572cfe921ececefd0547954a491bafaba0361a609603272e137  exynos-modem.service
