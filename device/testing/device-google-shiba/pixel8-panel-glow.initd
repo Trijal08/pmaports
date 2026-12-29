@@ -1,0 +1,22 @@
+#!/sbin/openrc-run
+description="Take the light of the screen out of the light sensor"
+supervisor=supervise-daemon
+command=/usr/libexec/pixel8-panel-glow
+# Started again whenever it ends, so it has to wait for what is missing
+command_args="--wait"
+output_logger="logger -t pixel8-panel-glow"
+error_logger="logger -t pixel8-panel-glow"
+respawn_delay=5
+respawn_max=20
+respawn_period=600
+
+depend() {
+	need localmount
+	after modules
+}
+
+start_pre() {
+	# The picture above the sensor is measured through debugfs
+	mountpoint -q /sys/kernel/debug || mount -t debugfs debugfs /sys/kernel/debug || ewarn "no debugfs"
+	return 0
+}

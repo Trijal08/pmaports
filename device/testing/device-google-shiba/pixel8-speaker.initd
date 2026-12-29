@@ -1,0 +1,15 @@
+#!/sbin/openrc-run
+description="Speaker protection and level of the Pixel 8"
+
+depend() {
+	need localmount
+	after alsa modules udev-settle
+}
+
+start() {
+	ebegin "Setting up the speakers"
+	/usr/libexec/pixel8-speaker-setup
+	# Started in any case: only then 99-pixel8-speaker.rules runs this again
+	# when the sound card comes
+	eend $? "The speakers stay quiet" || return 0
+}
