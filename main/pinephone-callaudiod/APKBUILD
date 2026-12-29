@@ -1,7 +1,7 @@
 maintainer="Arnav Singh <me@arnavion.dev>"
 pkgname=pinephone-callaudiod
 pkgver=0.1.3
-pkgrel=2
+pkgrel=3
 pkgdesc="Call audio routing daemon"
 url="https://github.com/Arnavion/pinephone-callaudiod"
 arch="noarch"
@@ -14,7 +14,10 @@ depends="
 	"
 provides="callaudiod=$pkgver-r$pkgrel"
 provider_priority=1
-source="$pkgname-$pkgver.tar.gz::https://github.com/Arnavion/pinephone-callaudiod/archive/v$pkgver.tar.gz"
+source="
+	$pkgname-$pkgver.tar.gz::https://github.com/Arnavion/pinephone-callaudiod/archive/v$pkgver.tar.gz
+	0001-Ignore-sound-cards-that-can-not-do-calls.patch
+"
 # no tests
 options="!check"
 
@@ -24,4 +27,5 @@ package() {
 
 sha512sums="
 ae70947ebb52849b0e5429d0740240986b832975e470bbbe7122c3be5eb25df6b725e44c50cfd33a239219172b9dc344f457e298dec9531791728ff33cf769ee  pinephone-callaudiod-0.1.3.tar.gz
+e09cba8eaa5332d74430c76e0cbce4cbd7e271eeaeedf2e74b95c369f42278ebc449b16d76c4670b8c56897e10b3d33f0d39566d5ba9304416862a4ba719a607  0001-Ignore-sound-cards-that-can-not-do-calls.patch
 "
