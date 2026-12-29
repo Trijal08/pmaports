@@ -36,7 +36,7 @@ makedepends="
 # Source
 _owner="Trijal08"
 _repository="kernel-mainline"
-_commit="e05d8088375630a926efb979a81654d35ad17cf5"
+_commit="eb6d510a3770c7a0813412c7328f08a3fbcbdf76"
 _config="config-$_flavor.$arch"
 source="
 	$pkgname-$_commit.tar.gz::https://github.com/$_owner/$_repository/archive/$_commit.tar.gz
@@ -90,6 +90,6 @@ package() {
 }
 
 sha512sums="
-dc7f910d9a3a9337839f0e5ff5cf6fba537e7b0490d6ef57e3f7ea655a264d45737e7bd83f759daa71294468f603aeb8c5f0fc8d40028cde00f4ad56909ebaf3  linux-postmarketos-zumapro-e05d8088375630a926efb979a81654d35ad17cf5.tar.gz
+dbf43de55082bba8ab356bc8465a4899f076c361df4a58fbf3b43efd37559e069e9273613eeecc4454bcef7d374f46e2d7d177ff0d6117a0e00106c1abea0842  linux-postmarketos-zumapro-eb6d510a3770c7a0813412c7328f08a3fbcbdf76.tar.gz
 c3076c5c1ed463f85334c70e28046a5bd555ab0176b3f37d55c810882724d829eb2d5e27e325298b49679fd12850c111428c123946e4321a811cdbb28e0ed843  config-postmarketos-zumapro.aarch64
 "
