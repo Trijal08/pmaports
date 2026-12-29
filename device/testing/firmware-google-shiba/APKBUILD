@@ -1,0 +1,265 @@
+maintainer="Arjun Talekar <arjun22talekar@gmail.com>"
+pkgname=firmware-google-shiba
+pkgver=20261228
+pkgrel=0
+pkgdesc="Firmware for Google Pixel 8"
+subpackages="
+	$pkgname-brcm_d0
+	$pkgname-modem
+	$pkgname-aoc
+	$pkgname-audio
+	$pkgname-haptics
+	$pkgname-mfc
+	$pkgname-tpu
+	$pkgname-dsp
+	"
+arch="aarch64"
+_carch="arm64"
+_flavor="postmarketos-zumapro"
+url="https://kernel.org"
+license="proprietary"
+options="!check !strip !archcheck !tracedeps pmb:cross-native"
+makedepends="
+	carrier-settings-tool
+	rsync
+	e2fsprogs-extra
+	curl
+	unzip
+"
+
+# Source
+_owner="TheMuppets"
+_repository="proprietary_vendor_google_shiba"
+# Pinned to the lineage-24.2 tip as of 2026-12-28.
+#
+# This has not been checked against a device's own vendor partition. If the
+# modem misbehaves on this device, compare the uecapconfig and carrierconfig
+# blob shas against what the device shipped with before looking anywhere else;
+# firmware-google-komodo records how that is done and what it turned up there.
+_commit="1f9f214170c71e87906073c7cafe101d060cf9a6"
+
+source="
+	$pkgname-$_commit.tar.gz::https://github.com/$_owner/$_repository/archive/$_commit.tar.gz
+	initramfs_setup_modemfw.sh
+	aosp-carrier-defaults.txt
+"
+builddir="$srcdir/$_repository-$_commit"
+
+package() {
+	# parent package is empty
+	mkdir -p "$pkgdir"
+}
+
+brcm_d0() {
+	pkgdesc="Google Pixel 8 Broadcom BCM4398D0 firmware"
+
+	# Main Firmware Blob
+	install -Dm644 "$builddir"/proprietary/vendor/firmware/fw_bcmdhd.bin_4398_d0 \
+		"$subpkgdir/usr/lib/firmware/brcm/brcmfmac4398d0-pcie.bin"
+
+	# TXCAP Blob
+	install -Dm644 "$builddir"/proprietary/vendor/firmware/bcmdhd_txcap.blob_4398_d0 \
+		"$subpkgdir/usr/lib/firmware/brcm/brcmfmac4398d0-pcie.txcap_blob"
+
+	# NVRAM (plain text)
+	install -Dm644 "$builddir"/proprietary/vendor/firmware/bcmdhd.cal_ROW \
+		"$subpkgdir/usr/lib/firmware/brcm/brcmfmac4398d0-pcie.txt"
+
+	# CLM Binary Blob
+	install -Dm644 "$builddir"/proprietary/vendor/firmware/bcmdhd_clm.blob_4398_d0 \
+		"$subpkgdir/usr/lib/firmware/brcm/brcmfmac4398d0-pcie.clm_blob"
+
+	# Bluetooth HCD Blob
+	install -Dm644 "$builddir"/proprietary/vendor/firmware/brcm/BCM.hcd \
+		"$subpkgdir/usr/lib/firmware/brcm/BCM.hcd"
+}
+
+modem() {
+	pkgdesc="Google Pixel 8 S5300 Modem firmware"
+
+	# Modem Main Firmware Blobs
+	#
+	# radio/modem.img is a git-lfs pointer and TheMuppets host their objects
+	# themselves (.lfsconfig), so the tarball carries 134 bytes of text rather
+	# than the image. Resolve the oid out of the pointer and fetch the object
+	# directly -- keeping it keyed on the commit's own pointer instead of a
+	# hardcoded oid, so a repin needs no edit here.
+	#
+	# The oid *is* the sha256 of the content, so verifying against it is a
+	# stronger check than a sha512sums entry would be.
+	local _ptr="$builddir"/radio/modem.img
+	local _oid="$(sed -n 's/^oid sha256://p' "$_ptr")"
+	# Anchored: .lfsconfig also carries a pushurl, and matching both yields a
+	# two-line value that resolves to Endpoint=<unknown>.
+	local _lfs="$(sed -n 's/^[[:space:]]*url[[:space:]]*=[[:space:]]*"\(.*\)"/\1/p' \
+		"$builddir"/.lfsconfig)"
+	[ -n "$_oid" ] || die "radio/modem.img is not an LFS pointer"
+	[ -n "$_lfs" ] || die "no lfs url in .lfsconfig"
+
+	curl -fsSL -o "$srcdir"/modem.img "$_lfs/objects/$_oid"
+	echo "$_oid  $srcdir/modem.img" | sha256sum -c - >/dev/null \
+		|| die "modem.img does not match its LFS oid"
+
+	install -d "$subpkgdir/usr/lib/firmware/samsung/s5300/modem/"
+	debugfs -R "rdump images $subpkgdir/usr/lib/firmware/samsung/s5300/modem" "$srcdir"/modem.img
+	# debugfs exits 0 even when it cannot open the image, so the result has to
+	# be checked or the package silently ships an empty modem/ directory.
+	# -s also proves the images/default symlink (carried in from the image)
+	# resolved.
+	[ -s "$subpkgdir/usr/lib/firmware/samsung/s5300/modem/images/default/modem.bin" ] \
+		|| die "modem.bin was not extracted from modem.img"
+	chown -R root:root "$subpkgdir/usr/lib/firmware/samsung/s5300/modem/images"
+
+	# Modem Partition Mounting Script
+	install -Dm755 "$srcdir"/initramfs_setup_modemfw.sh \
+		-t "$subpkgdir/usr/share/mkinitfs/hooks-cleanup/"
+
+	# Carrier config
+	install -d "$subpkgdir/usr/lib/firmware/samsung/s5300/carrierconfig/"
+	rsync -a --chmod=D755,F644 "$builddir"/proprietary/vendor/firmware/carrierconfig/ "$subpkgdir/usr/lib/firmware/samsung/s5300/carrierconfig/"
+
+	# IMS configuration, converted from the factory image's own CarrierSettings
+	# protobufs. The samsung-sit plugin looks for ims.db beside cfg.db and treats
+	# a missing one as fatal -- without it there is no IMS, and on a network with
+	# no CS domain that means no VoLTE, no incoming calls and no reliable SMS.
+	#
+	# Built here rather than shipped: the inputs are Google's proprietary carrier
+	# data, already downloaded for this package, and the output is derived from
+	# them. aosp-carrier-defaults.txt is the framework layer no protobuf carries
+	# (Apache-2.0, extracted from CarrierConfigManager.java).
+	carrier-settings-tool build-db \
+		"$builddir"/proprietary/product/etc/CarrierSettings \
+		"$srcdir"/aosp-carrier-defaults.txt \
+		"$subpkgdir/usr/lib/firmware/samsung/s5300/carrierconfig/ims.db"
+	chmod 644 "$subpkgdir/usr/lib/firmware/samsung/s5300/carrierconfig/ims.db"
+
+	# UE Cap config
+	install -d "$subpkgdir/usr/lib/firmware/samsung/s5300/uecapconfig/"
+	rsync -a --chmod=D755,F644 "$builddir"/proprietary/vendor/firmware/uecapconfig/ "$subpkgdir/usr/lib/firmware/samsung/s5300/uecapconfig/"
+
+	# IMS configuration the vendor IMS service carries in its own assets
+	#
+	# ims.db covers what AOSP CarrierConfig knows, and that is about a third of
+	# what the CP is told on Android. The rest is inside ShannonIms.apk: XML
+	# keyed by MCC, then MNC, then MVNO, with the vendor's own key names
+	# (SUPPORT_EMERG_REG_TIMER, EMERGENCY_CALL_AFTER_IMS_REG, UT_OVER_LTE and
+	# the like) that never pass through CarrierConfig at all. Measured on
+	# komodo: the stock hidden-menu push is ~2 KB across four groups against
+	# our 615 bytes, and the CP then registers SIP in 1.5 s where we take 13 s.
+	#
+	# Only the assets are taken, not the app: it is 3.9 MB of dex we have no
+	# use for, and these are 744 KB of plain XML. Names are flattened on the
+	# way out -- sim_configuration_302.xml becomes sim/302.xml -- because the
+	# directory already says what they are.
+	local _ims="$subpkgdir/usr/lib/firmware/samsung/s5300/imsconfig"
+	local _apk="$builddir"/proprietary/system_ext/priv-app/ShannonIms/ShannonIms.apk
+	[ -f "$_apk" ] || die "ShannonIms.apk is missing from the vendor import"
+	rm -rf "$srcdir"/imsassets
+	unzip -q -o "$_apk" 'assets/*' -d "$srcdir"/imsassets
+	local _a="$srcdir"/imsassets/assets
+	[ -d "$_a"/sim_configurations ] || die "no sim_configurations in ShannonIms.apk"
+
+	install -d "$_ims"/sim "$_ims"/rcs
+	local _f _mcc
+	for _f in "$_a"/sim_configurations/sim_configuration_*.xml; do
+		_mcc=${_f##*/sim_configuration_}
+		install -Dm644 "$_f" "$_ims/sim/${_mcc}"
+	done
+	# Global layers, under the per-MCC ones.
+	install -Dm644 "$_a"/common_configuration.xml "$_ims"/common.xml
+	install -Dm644 "$_a"/operator_config.xml      "$_ims"/operator.xml
+	install -Dm644 "$_a"/ut_default_setting.xml   "$_ims"/ut-default.xml
+	install -Dm644 "$_a"/emergency_type.xml       "$_ims"/emergency-type.xml
+	install -Dm644 "$_a"/sim_operator_list.xml    "$_ims"/operator-list.xml
+	for _f in "$_a"/rcs_*.xml; do
+		_mcc=${_f##*/rcs_}
+		install -Dm644 "$_f" "$_ims/rcs/${_mcc}"
+	done
+	[ -s "$_ims/sim/302.xml" ] || die "the per-MCC IMS configuration did not land"
+}
+
+aoc() {
+	pkgdesc="Google Pixel 8 AoC (Always-on-Compute) firmware"
+
+	# Main Firmware Blob
+	install -Dm644 "$builddir"/proprietary/vendor/firmware/aoc.bin \
+		"$subpkgdir/usr/lib/firmware/google/zuma/aoc.bin"
+
+	# AoC Sensor USF Registry
+	install -d "$subpkgdir/usr/lib/firmware/google/usf/shiba/"
+	rsync -a --chmod=D755,F644 "$builddir"/proprietary/vendor/etc/sensors/registry/ "$subpkgdir/usr/lib/firmware/google/usf/shiba/"
+
+	# This unit's factory calibration of the sensors, which the device tree
+	# names in google/usf/fac_cal. It is on the persist partition, where the
+	# initramfs hook of the modem subpackage mounts it.
+	ln -s ../../samsung/s5300/persist/sensors/registry \
+		"$subpkgdir/usr/lib/firmware/google/usf/fac_cal"
+}
+
+audio() {
+	pkgdesc="Google Pixel 8 Audio CS35L41 DSP/Protection firmware"
+
+	# Speaker Protection Firmware Blob
+	install -Dm644 "$builddir"/proprietary/vendor/firmware/cs35l41-dsp1-spk-prot.wmfw \
+		"$subpkgdir/usr/lib/firmware/cirrus/cs35l41-dsp1-spk-prot-shiba.wmfw"
+
+	# Left Speaker Tuning Firmware Blob
+	install -Dm644 "$builddir"/proprietary/vendor/firmware/cs35l41-dsp1-spk-prot.bin \
+		"$subpkgdir/usr/lib/firmware/cirrus/cs35l41-dsp1-spk-prot-shiba.bin"
+
+	# Right Speaker Tuning Firmware Blob
+	install -Dm644 "$builddir"/proprietary/vendor/firmware/R-cs35l41-dsp1-spk-prot.bin \
+		"$subpkgdir/usr/lib/firmware/cirrus/cs35l41-dsp1-spk-prot-shiba-r.bin"
+
+	# The calibration is different for each phone and lives in its persist
+	# partition, which initramfs_setup_modemfw.sh mounts read-only. It is
+	# loaded by pixel8-speaker-setup of device-google-shiba.
+	install -d "$subpkgdir/usr/lib/firmware/google/shiba"
+	ln -s ../../samsung/s5300/persist/audio/speaker.cal \
+		"$subpkgdir/usr/lib/firmware/google/shiba/speaker.cal"
+}
+
+haptics() {
+	pkgdesc="Google Pixel 8 Haptics CS40L26 DSP/Protection firmware"
+
+	# Haptics Protection Firmware Blob
+	install -Dm644 "$builddir"/proprietary/vendor/firmware/cs40l26.wmfw \
+		"$subpkgdir/usr/lib/firmware/cs40l26.wmfw"
+
+	# Haptics Tuning Firmware Blob
+	install -Dm644 "$builddir"/proprietary/vendor/firmware/cs40l26.bin \
+		"$subpkgdir/usr/lib/firmware/cs40l26.bin"
+}
+
+mfc() {
+	pkgdesc="Google Pixel 8 MFC (Multi-format Codec) firmware"
+
+	# Main Firmware Blob
+	install -Dm644 "$builddir"/proprietary/vendor/firmware/mfc_fw.bin \
+		"$subpkgdir/usr/lib/firmware/google/zuma/mfc_fw.bin"
+}
+
+tpu() {
+	pkgdesc="Google Pixel 8 EdgeTPU firmware"
+
+	install -Dm644 "$builddir"/proprietary/vendor/firmware/google/edgetpu-rio.fw \
+		"$subpkgdir/usr/lib/firmware/google/edgetpu-rio.fw"
+}
+
+dsp() {
+	pkgdesc="Google Pixel 8 GXP DSP firmware"
+
+	install -Dm644 "$builddir"/proprietary/vendor/firmware/google/gxp-callisto.fw \
+		"$subpkgdir/usr/lib/firmware/google/gxp-callisto.fw"
+	local core
+	for core in 0 1 2; do
+		install -Dm644 "$builddir"/proprietary/vendor/firmware/gxp_callisto_fw_core$core \
+			"$subpkgdir/usr/lib/firmware/google/gxp_callisto_fw_core$core"
+	done
+}
+
+sha512sums="
+106db3f82e8e3a90a968962124d8dad6e3375e0542810758f9d1b3ed801fc20828cf46654c90010064ce80911a8c66a6cf45cda08310cb1d6276d8de6948e455  firmware-google-shiba-1f9f214170c71e87906073c7cafe101d060cf9a6.tar.gz
+cd9ca309f81e8c0220827ed12018e0f2aab4a12b822a308b5e3d1c308ecf2d5b6488ae8bf041dc30fa812ba636cee07fd9e3a8bb8306f278df900d87b444838e  initramfs_setup_modemfw.sh
+b0ab040928d08c59723088484ecec950a2b0f0605f91f240139a2511fc1110dc2fa934851dfa980a43343341366637c7a8406712d0fb844b911999d83e550122  aosp-carrier-defaults.txt
+"
