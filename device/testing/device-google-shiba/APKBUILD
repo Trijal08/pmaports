@@ -1,7 +1,7 @@
 maintainer="Arjun Talekar <arjun22talekar@gmail.com>"
 pkgname=device-google-shiba
 pkgdesc="Google Pixel 8"
-pkgver=3
+pkgver=4
 pkgrel=0
 url="https://postmarketos.org"
 license="MIT"
@@ -83,6 +83,10 @@ source="
 	tuned-powersave.sh
 	tuned-performance.conf
 	tuned-performance.sh
+	pixel8-speakers.conf
+	pixel8-speaker-rotate
+	pixel8-speaker-rotate.service
+	80-pixel8-speaker-rotate.preset
 "
 
 build() {
@@ -160,9 +164,21 @@ audio() {
 		alsa-ucm-conf-zumapro
 		pinephone-callaudiod
 		postmarketos-base-ui-audio-backend-pipewire
+		coreutils
+		iio-sensor-proxy
+		pipewire-tools
 	"
 
-	mkdir -p "$subpkgdir"
+	# The two speakers are not alike, so their sound is prepared first, and
+	# left and right change places as the phone is held.
+	install -Dm644 "$srcdir"/pixel8-speakers.conf \
+		-t "$subpkgdir"/usr/share/wireplumber/wireplumber.conf.d/
+	install -Dm755 "$srcdir"/pixel8-speaker-rotate \
+		-t "$subpkgdir"/usr/libexec/
+	install -Dm644 "$srcdir"/pixel8-speaker-rotate.service \
+		-t "$subpkgdir"/usr/lib/systemd/user/
+	install -Dm644 "$srcdir"/80-pixel8-speaker-rotate.preset \
+		-t "$subpkgdir"/usr/lib/systemd/user-preset/
 }
 
 # The display's cutout, for gmobile. It compiles its panels into the library as
@@ -247,4 +263,8 @@ d23260b65e1c8898009a184c8d78be846849f445a3565a47baf3f0e032df24d3383faec7f6c5eaaf
 9f19c5f59e40452f90537f4ac36293265d8d95237e6eac34e7795e044eb4878412b2f4e3a4c024bfa940a6e3ce211349e8f7d22657013f182fae50dffe915fee  tuned-powersave.sh
 94fcef82e3d6101d04b1ef1d0a3483838248ac9975c50c916d345ba071765136b7834d934a52245e400ed371580333e84db8bb02948819aa42e31272b840e8b3  tuned-performance.conf
 1b274177d9b3b1105fd515173c945aa6af4b9c59fdd92f0eb7d25d687bcc0f8b5ae3d6bb495b6f0210fa82395222d6cc20d7953662cdfb449b6bc95ce557cbc2  tuned-performance.sh
+83b64378eb0c4647a6aa1b64e39372c567a9a0bc7d25a182dc7062b64e9d45af9ff4a02d8ab3d21fb3f10b1688d14aec6a8bc66abc3a6598dc144da2c2fa15e9  pixel8-speakers.conf
+3d81bf5d2fb01dff9bb19b3933abe589e79c7466bbf6b58730ca28195e84845781d1bd0323b42933fe92c28f1af96613382a49d3472bf523bd059b1c964bf530  pixel8-speaker-rotate
+1b73e8beac26ca1715d7b341333464c95deb59d40695e8819e0d725a78321e53d2b3077a323caa8f748afcfee99f3aac6d7b1ae7eec27fda92f6f5648153669c  pixel8-speaker-rotate.service
+7f09e2db96564ffdaa971e5a0b3bfed1fb56eee2e47d25ebb8dee1895d15e6057298e02517c84da515ae9452c1f5d9d964f11518c76717bea567c168413f8ead  80-pixel8-speaker-rotate.preset
 "
