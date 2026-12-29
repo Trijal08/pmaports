@@ -17,7 +17,7 @@ pkgname=systemd
 pkgver=263
 _pkgver="${pkgver/_/-}"
 # pkgrel must match systemd-stage0!
-pkgrel=1
+pkgrel=2
 pkgdesc="System and service manager"
 url="https://github.com/systemd/systemd"
 # armhf: no linux-stable
@@ -149,7 +149,6 @@ depends="
 provides="busctl openrc-settingsd=$pkgver-r$pkgrel systemd-stage0=$pkgver-r$pkgrel"
 provider_priority=100
 
-install="$pkgname.post-upgrade"
 subpackages="
 	$pkgname-lang
 	$pkgname-dbg

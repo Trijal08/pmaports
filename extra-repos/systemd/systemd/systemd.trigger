@@ -24,6 +24,8 @@ trigger_always() {
 }
 
 trigger_systemd_running() {
+	systemctl daemon-reexec
+
 	for triggerpath in $TRIGGERPATHS; do
 		case "$triggerpath" in
 			/usr/lib/binfmt.d)
