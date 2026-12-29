@@ -1,0 +1,134 @@
+#!/bin/sh
+# Hibernate to a swap file on a root filesystem inside of a loop device.
+#
+# The worker of the loop device is frozen while the image is written, so the
+# image cannot go through it. The blocks of the swap file are mapped directly
+# on the partition below the loop device instead.
+#
+# An image must never be loaded after the filesystems have changed. The hook in
+# the initramfs only looks for one if the map is in /boot, and the map is only
+# there from right before the image is written until the next boot or resume.
+set -eu
+
+file=/var/lib/pixel-hibernate/swapfile
+map=/boot/hibernate.map
+name=hibernate
+swap=/dev/mapper/$name
+image_size=1500000000
+tries=4
+
+die() {
+	echo "$*" >&2
+	exit 1
+}
+
+clean() {
+	rm -f "$map" "$map.new"
+	sync -f /boot
+	[ -e "$swap" ] || return 0
+	if grep -q "^$(readlink -f "$swap") " /proc/swaps; then
+		swapoff "$swap"
+	fi
+	dmsetup remove "$name"
+}
+
+# One line per extent of the file, as sectors on the partition
+make_table() {
+	filefrag -v "$file" | awk -v start="$start" -v size="$size" '
+		$1 ~ /^[0-9]+:$/ {
+			gsub(/[.:]/, " ")
+			if ($2 != at || ($4 + $6) * 8 > size)
+				exit bad = 1
+			printf "%d %d linear @DEV@ %d\n", $2 * 8, $6 * 8, start + $4 * 8
+			at += $6
+		}
+		END { exit bad || !at }'
+}
+
+# Write through the filesystem, read through the map, at both ends of each extent
+check_table() {
+	mark=$(mktemp)
+	blocks=$(awk '{ print $1 / 8; print ($1 + $2) / 8 - 1 }' "$map.new" | sort -nu)
+	dd if=/dev/urandom of="$mark" bs=4096 count=1 status=none
+	for block in $blocks; do
+		dd if="$mark" of="$file" bs=4096 seek="$block" conv=notrunc status=none
+	done
+	sync "$file"
+	ok=1
+	for block in $blocks; do
+		dd if="$swap" bs=4096 skip="$block" count=1 iflag=direct status=none |
+			cmp -s - "$mark" || ok=0
+	done
+	rm -f "$mark"
+	[ "$ok" = 1 ]
+}
+
+prepare() {
+	root=$(findmnt -nvo SOURCE /)
+	root=${root##*/}
+	loop=${root%p*}
+	[ -e "/sys/block/$loop/loop/backing_file" ] || die "/ is not on a loop device"
+	dev=$(cat "/sys/block/$loop/loop/backing_file")
+	[ -b "$dev" ] || die "$dev is not a partition"
+	size=$(cat "/sys/class/block/$root/size")
+	start=$(($(cat "/sys/class/block/$root/start") + $(cat "/sys/block/$loop/loop/offset") / 512))
+
+	clean
+	if [ ! -e "$file" ]; then
+		mkdir -p "${file%/*}"
+		kib=$(awk '/^MemTotal:/ { print int($2 / 2 / 1024) * 1024 }' /proc/meminfo)
+		(umask 077 && fallocate -l "${kib}KiB" "$file.new")
+		mv "$file.new" "$file"
+	fi
+	sync "$file"
+
+	make_table > "$map.new" || die "cannot map $file"
+	sed "s|@DEV@|$dev|" "$map.new" | dmsetup create "$name"
+	check_table || die "the map of $file is wrong"
+	mkswap "$swap" > /dev/null
+	swapon -p 0 "$swap"
+	dmsetup info -c --noheadings --separator : -o major,minor "$name" > /sys/power/resume
+	echo 0 > /sys/power/resume_offset
+	echo "$image_size" > /sys/power/image_size
+	echo "${PIXEL_HIBERNATE_MODE:-shutdown}" > /sys/power/disk
+	mv "$map.new" "$map"
+	sync -f /boot
+}
+
+# The modem and Wi-Fi may not wake a system that is about to lose its memory
+wakeup_off() {
+	for dev in /sys/bus/pci/devices/*/power/wakeup; do
+		[ "$(cat "$dev")" = enabled ] || continue
+		echo disabled > "$dev"
+		wake="$wake $dev"
+	done
+}
+
+wakeup_on() {
+	for dev in $wake; do
+		echo enabled > "$dev"
+	done
+}
+
+case "${1:-}" in
+clean)
+	clean
+	;;
+hibernate)
+	wake=
+	trap 'wakeup_on; clean' EXIT
+	prepare
+	wakeup_off
+	# Drivers can refuse for a while, like the modem right after it has booted
+	for i in $(seq "$tries"); do
+		[ "$i" = 1 ] || sleep 10
+		if echo disk > /sys/power/state; then
+			exit 0
+		fi
+	done
+	die "the system did not hibernate"
+	;;
+*)
+	die "usage: ${0##*/} hibernate|clean"
+	;;
+esac
