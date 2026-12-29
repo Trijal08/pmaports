@@ -1,7 +1,7 @@
 maintainer="Arjun Talekar <arjun22talekar@gmail.com>"
 pkgname=device-google-shiba
 pkgdesc="Google Pixel 8"
-pkgver=7
+pkgver=8
 pkgrel=0
 url="https://postmarketos.org"
 license="MIT"
@@ -59,6 +59,7 @@ depends="$depends
 makedepends="devicepkg-dev"
 subpackages="
 	$pkgname-audio
+	$pkgname-brightness
 	$pkgname-call-screen:call_screen
 	$pkgname-cutouts
 	$pkgname-haptics
@@ -104,6 +105,8 @@ source="
 	pixel8-call-screen.service
 	80-pixel8-call-screen.preset
 	call-screen.rules
+	pixel8-brightness-curve
+	kwin-brightness.conf
 	pixel8-panel-glow.initd
 	pixel8-speaker.initd
 	pixel8-thermal.initd
@@ -207,6 +210,20 @@ audio() {
 		-t "$subpkgdir"/usr/lib/systemd/user/
 	install -Dm644 "$srcdir"/80-pixel8-speaker-rotate.preset \
 		-t "$subpkgdir"/usr/lib/systemd/user-preset/
+}
+
+# Plasma learns from the slider how bright the screen is in which light. After the
+# first move it knows one point only and does not follow the light any more, so
+# it gets the table of Android before KWin starts. For systemd only.
+brightness() {
+	install_if="$pkgname=$pkgver-r$pkgrel postmarketos-base-ui-plasma"
+	pkgdesc="$pkgdesc (automatic brightness of Plasma)"
+	depends="python3"
+
+	install -Dm755 "$srcdir"/pixel8-brightness-curve \
+		-t "$subpkgdir"/usr/libexec/
+	install -Dm644 "$srcdir"/kwin-brightness.conf \
+		"$subpkgdir"/usr/lib/systemd/user/plasma-kwin_wayland.service.d/50-google-shiba.conf
 }
 
 # Screen and touch off while the phone is at the ear. The shells for phones do
@@ -333,6 +350,8 @@ d23260b65e1c8898009a184c8d78be846849f445a3565a47baf3f0e032df24d3383faec7f6c5eaaf
 504e2e42aefb9ff7113f04d10f4efd0644cd22dfd87339bf93d980c20dcac18efc3a13a74a88238e8422df0234778a4d0811bc41a355ed4ef93a8c65d91d5bad  pixel8-call-screen.service
 af0373ea29fe8e6860a96f6b0c41ccb8f81c5060bc1fa8a47d7be5172f41967642b33645e932d51015a49ee55e24eaefd495d9ce71d1d9d877e8d959d4a01c46  80-pixel8-call-screen.preset
 c76f8f53ff49ca5db4da0af95ddca35b48cc4939828893ff649eb67920a0aa2f78d4517140d1678fd751c7c15522bc806dd3546e230b2d96c2dae8150d625730  call-screen.rules
+d6259f4ca677eba170d0f679fd7d2683c919793962065ba87c3dfa7d6c7c1aa62fe65b469fbbfd983053a0b451ed152c3cd69adc1f90f8868cf3477162fdaefb  pixel8-brightness-curve
+e12309c95c562d4a83e2429caa362e9c564e57b377a61e2e5a0578b8cd1db8c4cd9c2637bdc3087b5e68b80ecf80fe83bcb51f730934c0a5da7d09d6c778b423  kwin-brightness.conf
 52e65706a7f809d5822b791de7e3d4df9aaac9ab291a7d6444743ef1c042f23546c5db6c7ab25b6ea199e58ac82910c2aed428bfb5c4d2c922e85ab81d68815b  pixel8-panel-glow.initd
 bbe9bc9333c68130febbdc71804e28bc07fe6385e4e413030d9cac9ad9cea883823c9f779b0e32bde0dfd032f523f1381bd3250364260798aa1a0eb0fcb84b14  pixel8-speaker.initd
 6d631bbd3dde9325c1b90b5ef689b791fbd62f30f14b5618b618185bc6b6af3654a08a91689bfb064de73abfbc606633d1e5062c5b893cdfb1810aebbd5f4702  pixel8-thermal.initd
