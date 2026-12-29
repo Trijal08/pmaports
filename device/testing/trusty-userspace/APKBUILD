@@ -1,7 +1,7 @@
 maintainer="Trijal Saha <trijalsaha2012@gmail.com>"
 pkgname=trusty-userspace
 pkgver=0_git20261213
-pkgrel=2
+pkgrel=3
 _commit="337314294a9b640ee2590d13d1de6ce6db9db125"
 pkgdesc="AP-side userspace for the Trusty TEE on Google Tensor G4 phones"
 url="https://github.com/Trijal08/komodo-tee"
@@ -15,6 +15,7 @@ makedepends_host="rust musl-dev libcap-dev linux-headers"
 subpackages="qbt-udfps:_qbt_udfps"
 source="komodo-tee-$_commit.tar.gz::https://github.com/Trijal08/komodo-tee/archive/$_commit.tar.gz
 	trusty-userspace.service
+	trusty-userspace-hibernate.service
 	80-trusty-userspace.preset
 	qbt-udfps.service
 	qbt-udfps-bridge.service
@@ -98,6 +99,8 @@ package() {
 
 	install -Dm644 "$srcdir"/trusty-userspace.service \
 		"$pkgdir"/usr/lib/systemd/system/trusty-userspace.service
+	install -Dm644 "$srcdir"/trusty-userspace-hibernate.service \
+		"$pkgdir"/usr/lib/systemd/system/trusty-userspace-hibernate.service
 	# enabled on install by the systemd apk trigger (presets of new units)
 	install -Dm644 "$srcdir"/80-trusty-userspace.preset \
 		"$pkgdir"/usr/lib/systemd/system-preset/80-trusty-userspace.preset
@@ -124,9 +127,10 @@ _qbt_udfps() {
 sha512sums="
 ea31ca474b5358b93c655cab9235b627fdd4c6213a0d1d86148794085f21e53daa6a40512bf3f7c6447ab994a5bdd7808fce48f32a635ef3597f35a8feeb2082  komodo-tee-337314294a9b640ee2590d13d1de6ce6db9db125.tar.gz
 b9efc388e697d27d5221084424f06a6c671be516c5b7a359980729f6f19398971613fdff6c53f105b35dbb10da0905f5922cf533b139c42a1f8b3d0fc50297b3  trusty-userspace.service
-887f37f656129cd0a5c5a27df8dfebc6e4370e73d42eea9bce444327aaaf6035f10073ead0c0aa37a60e588a3602a520f5ab031f1459b8815c60bc02351b96c3  80-trusty-userspace.preset
+20906bb590b3396f429a28577de67cf3132b2ab538d1d0a6c772781693b1e82b67e09138ca2f7e984a81a42eb0e02a72bcf73f11cde9bb274ff32b6946f3c348  trusty-userspace-hibernate.service
+ae4b8e957eb17c82c9b623fcb8111e44758f62cd53ecb99d311f0a5de0d32e19f630176352883342b5e53663a6ba8eb2beeef6b04105d120ad3778973f803302  80-trusty-userspace.preset
 1eeb9c49b3728221c49c89826792567e56bef09c012529d9132bf40921d20ccdf5579c71a75795dfc90f0d1310a61cc5ab672f9814319a41f2ebde57f5263d88  qbt-udfps.service
-e3da1f57e0ce87f9e1d7e0c6414e1a9fb93875bd2feaff6b2250feb62595a37c9778cd841093bb6dde76474aa82ed2a7657994cf4141718a1318fb60ef7ba1f7  qbt-udfps-bridge.service
+e0f66d01f0040c0d96d0db49b5c08b94e20abe972fedee4d73627922107dd425e49545354d34f1ecfb4597bc7b7c59aa7ca30b34cf056e79a0ce716d6ca5d20d  qbt-udfps-bridge.service
 e8909c4bf872f6799879727d99cb02ded515c4d4ad8282680d07756169b07d97bebc0b8e4fe6308dced5c4afab34116ac641cef58b407acfe85934ea4ae8e3d0  80-qbt-udfps.preset
 81cb12d4d49e14afec9a7692ada6e710fd9afe44dd687155f73fc01b844e83c13932a87d21d0d9c2fcb2dc41ea9ebe3ae121af6419666f756ebc24aa216a156f  tee-fprintd-qbt-udfps.conf
 "

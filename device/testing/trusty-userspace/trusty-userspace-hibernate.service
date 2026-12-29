@@ -1,0 +1,14 @@
+[Unit]
+Description=Bring the Trusty TEE userspace up again after hibernation
+# The TEE has started from scratch, so it needs the storage proxy, the KeyMint
+# setup and the loaded apps again.
+Requires=pixel-hibernate.target
+After=pixel-hibernate.target
+
+[Service]
+Type=oneshot
+ExecStart=-/usr/bin/systemctl stop trusty-storageproxyd.service
+ExecStart=/usr/bin/systemctl restart trusty-userspace.service
+
+[Install]
+WantedBy=pixel-hibernate.target
