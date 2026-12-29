@@ -1,7 +1,7 @@
 maintainer="Arjun Talekar <arjun22talekar@gmail.com>"
 pkgname=device-google-shiba
 pkgdesc="Google Pixel 8"
-pkgver=1
+pkgver=2
 pkgrel=0
 url="https://postmarketos.org"
 license="MIT"
@@ -60,6 +60,7 @@ makedepends="devicepkg-dev"
 subpackages="$pkgname-audio $pkgname-cutouts $pkgname-haptics"
 source="
 	thermal-skin.rules
+	backlight.rules
 	deviceinfo
 	kernel-cmdline.conf
 	gmobile-cutout.conf
@@ -69,12 +70,14 @@ source="
 	pixel8-speaker.service
 	pixel8-speaker.rules
 	pixel8-thermal
+	pixel8-charge-slow
 	pixel8-thermal.service
 	pixel8-thermal.rules
 	pixel8-panel-glow
 	pixel8-panel-glow.service
 	light-sensors.rules
 	modem-ims.rules
+	modem-private.conf
 "
 
 build() {
@@ -87,6 +90,9 @@ package() {
 	# Keep the skin zone from throttling a phone that has cooled (see the rule).
 	install -Dm644 "$srcdir"/thermal-skin.rules \
 		"$pkgdir"/usr/lib/udev/rules.d/80-thermal-skin.rules
+
+	install -Dm644 "$srcdir"/backlight.rules \
+		"$pkgdir"/usr/lib/udev/rules.d/81-pixel8-backlight.rules
 
 	# Identify the haptic driver to feedbackd and hand the seat's user access
 	# to it. Unconditional because it names the hardware and sets its
@@ -102,11 +108,13 @@ package() {
 	install -Dm644 "$srcdir"/pixel8-speaker.service \
 		-t "$pkgdir"/usr/lib/systemd/system/
 	install -Dm644 "$srcdir"/pixel8-speaker.rules \
-		"$pkgdir"/usr/lib/udev/rules.d/85-pixel8-speaker.rules
+		"$pkgdir"/usr/lib/udev/rules.d/99-pixel8-speaker.rules
 
 	# Android slows the phone down in its thermal service, by a temperature of
-	# the case that it works out from nine sensors, one of them the battery.
+	# the case that it works out from nine sensors, one of them the battery. It
+	# also charges with less current then, and when the service ends.
 	install -Dm755 "$srcdir"/pixel8-thermal \
+		"$srcdir"/pixel8-charge-slow \
 		-t "$pkgdir"/usr/libexec/
 	install -Dm644 "$srcdir"/pixel8-thermal.service \
 		-t "$pkgdir"/usr/lib/systemd/system/
@@ -125,6 +133,8 @@ package() {
 	# Has to sort after 99-google-komodo-modem.rules of exynos-modem
 	install -Dm644 "$srcdir"/modem-ims.rules \
 		"$pkgdir"/usr/lib/udev/rules.d/99-google-shiba-modem.rules
+	install -Dm644 "$srcdir"/modem-private.conf \
+		"$pkgdir"/usr/lib/systemd/system/exynos-modem.service.d/50-google-shiba.conf
 }
 
 # Audio, the way the PinePhone's device package carries it: only pulled in once
@@ -193,19 +203,22 @@ haptics() {
 
 sha512sums="
 8bf656d21a4e3bc10e0c26c8947409582f591aa0487347f4da3a152199828a9a16482b6503ce1ccd7985e6413b9abe6d2378840f7b7ddf7904ca18293924df23  thermal-skin.rules
+e39b4195ca715b6ac0d49960b690a003bd7f908ef4948867e421f485a71d1f354007b73cc2cead2bd9836232c0418a47f35ac4f16b6e2757aed8a554891e8ec4  backlight.rules
 5b2bd430df694231ec827ce22c127f037cc0c1a5fba2d79aa2ef319293ce272b6a44e98e44244453c7588df6059501e5a0b035cc9d2189342a8705792aac26eb  deviceinfo
 95cd6fa36f48b2e3b0b29792ea52c36e7b95085a7c5d6b300bf259eabc67f28b7b4a2514ee9c4816f80a0706cd950443e10acaf8ff8cb76118ee95de2d4bbdda  kernel-cmdline.conf
 46fd262f24c19237ee7e309cd1181499daa738cc9bec69a29f045cf11a806417afbbe06fdebc989c65190535884ce7efc1f79bc6405bc7c450069a0d9b93404c  gmobile-cutout.conf
 0da8b49e2ea613a926ad372125df22d9658386abe8e5e5f3190567d7747b7e6ed87accfa1e58b8934ad04b823550445ba4bf7445c9e348c5590639eef390d412  feedbackd-cirrus.rules
 55192c92c4fc36fe139d9458578490389f9c06e50c57617e1a49f3728f0c647c06fb610e4cafc962c4de8415b6f55cac410c52159bc5c8d4108fba5a8353c7cf  feedbackd-theme.json
-74667073b11ca6cb5fd7f44e4cf8816ba773b2735fb38ec17f49c83e82017ccbc4bcd17087ba9a2f90674898eb8693e9964c5e76887d593b69a0a6e5f9494ed1  pixel8-speaker-setup
-7e7cf8913f2fe6fdb2d2ece8e9e0a2e0d29bd8c48ade6f319837e8f64eb06bfe4a38f46b84d06254d0f48b2627b894552b64e1904cfb6461202da1b623349783  pixel8-speaker.service
-1e4814d1a1f3c7c5f92386e48ab58cdd2996b80ee625458af8b9b45d72251bf253f9d08310314e7da0e36f00605bbf4b1b51eb4ac731ad53a819c0d6e5d3fedd  pixel8-speaker.rules
-7f9c3aac39b0259915abd5f48011e56c5cfc354419ec819f76abb5ab82ce36cc93a0efb5723cb66c24338887906608e80a2e1f97c79ac5a30a919a0219f2a68a  pixel8-thermal
-3091316398c3876b13d831d55b59eab192ca6bfb760b9e5876472ff7992db66360c63bbaf3164494fa5793a31455c81dc221b3ab4453bbec405b84d8c3ea441d  pixel8-thermal.service
+0ba3e33db6686ecaa4cf33f7fc61ce8f5f3c6e4e85fbedd4f16b718b91da1439249ee580ebcc5cdd4767d700717ac684c8a1429fe4f462092fa71dd27639b694  pixel8-speaker-setup
+1c9fb61a68d354f8a3455f52124e69012e2575b28fbe6515e3de1453c3b556c3f482b766403e1009f1986581dd2f79f9a763ca7d60446681d9b11062f6a97c82  pixel8-speaker.service
+c8d63f5286570704e91d43dfd54e9e4b2f87ee23d4c2567c0d0f1634ccacba70d586debeeae7319ea11d9047943fd5e93cfa496ea3d3623d0d55ff4c7c83dc17  pixel8-speaker.rules
+438a7cde945ad63302328e06a7c4ff002f7cdaee0612ce2d17d1d6f43cecdc680e0c6ec68b730430f6aaf0ced02618ec1756f756146b7dbc29136235c6aa5c26  pixel8-thermal
+4a66a5c77f9a44584e545a95ed3d7b9a19ae362a8caca0a31ba285f2523e40ddfb0186ce481e97e66a667c382e6913f3ab0a45d07d8ebe9f2cf649ba41c96c82  pixel8-charge-slow
+465db63f67e31e1542f39bff0a06e06055d644fc4131d3b278c876e5794b59d06f9ddcf6ed7f4899d2a563d3abd629995c569925a2ce0a7e7dacfa01026dd0e1  pixel8-thermal.service
 6aad9e66a63626c31a6b7d41375df7dc1267230ebf2c7358979d666d860544717a8f3d324bfc5a1ad5a86ca42825436d5899e8569047d78b56b15dfb1b4d6453  pixel8-thermal.rules
-0efdd27a143fe9cc9610b26ca5ec753c0db9d2815cb651ffecb45bfc40e393e3a5c9d3f98d19b7580dd9e8ff3ec969e1716af48a74cfecca4947bcb41fe22eb9  pixel8-panel-glow
-71da4c3ae5ecb35d1be328fc2993c60c82adfc0019b28ca5780a1e814b7da068bc063667173f35387c9d4cf1975cfc4eb93ce37be4fa0b22cc1b7b634d1944b5  pixel8-panel-glow.service
+d23260b65e1c8898009a184c8d78be846849f445a3565a47baf3f0e032df24d3383faec7f6c5eaaf1d8b76b4da7a3c55b107f1118be752ca8a6f500b36cfae50  pixel8-panel-glow
+8f8be93b38de11c2cf7b390dbf8eb5c1d666d9098c5ee45d8eb8ee874616f1f2eba7e74b84eb7cf4b0951ec02c9a44a5bc563e4e7b64619ce16c94203d7ea0fa  pixel8-panel-glow.service
 95095c4c5a9a72c03068ef4eeddccaf5a2e5eb411c086a3f86d6dd030cef87e46727197247212e96e681014544974d7b3e287bdad7f05e4ec9380ce556ec64ca  light-sensors.rules
 5bcc132da5bf331ef1795e4f6518fe1f502f087f05876e459f55453be66eca02d58cef3a396d895007e4d5a04f491edc6a9494f9a858b7591db29c253d4689d0  modem-ims.rules
+80d170ce89003a6f56ac6dd79feedee9a4df0da611bd7b1d6738bc3ca3d68bf620b581d9499d9c48418b68942f47e9021650c570ebb6c60efa467c2ee156b633  modem-private.conf
 "

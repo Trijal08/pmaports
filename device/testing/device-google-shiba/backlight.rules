@@ -1,0 +1,3 @@
+# The last brightness comes back at boot, and automatic brightness may have left
+# it very low. Keep the login screen readable.
+SUBSYSTEM=="backlight", KERNEL=="19440000.dsi.0", ENV{ID_BACKLIGHT_CLAMP}="35%%"

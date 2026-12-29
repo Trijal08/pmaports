@@ -1,6 +1,8 @@
 [Unit]
 Description=Speaker protection and level of the Pixel 8
-# Started by 85-pixel8-speaker.rules when the sound card is there
+# Started by 99-pixel8-speaker.rules each time the sound card appears. It must
+# not stay active, or a card that comes back would be left without it. The stored
+# state of the mixer has a gain already, so it has to be back before this
 After=local-fs.target alsa-restore.service alsa-state.service
 
 [Service]
