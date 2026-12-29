@@ -3,7 +3,7 @@
 # Co-Maintainer: exkc <exkc@exkc.moe>
 maintainer="Robert Eckelmann (@longnoserob) <longnoserob@nura.eco>"
 pkgname=linux-nura-marvell
-pkgver=6.18.66
+pkgver=6.18.71
 pkgrel=0
 pkgdesc="mainline (stable) for Marvell SoC"
 arch="armv7"
@@ -78,12 +78,11 @@ package() {
 		"$pkgdir"/usr/share/kernel/$_flavor/kernel.release
 }
 
-
 sha512sums="
 3ebc58600a07e07fba681c497b36a7f21de9f9034dab70988ad54e606affa33c49ba3580f92b8343e42b6cfad3b23531ac133d97c2c998878d96bd21d738475d  0001-dts-marvell-mmp3-merge-parts-from-linux-mmp.patch
 ac8471bae424aa0e5835f8c6ed04834918ca665941910fe132353bc35735f1e848e3c34b11e3cd50a49487ba8b5e7cd2a22efb678f19aa85a584efa01d8b49b1  0002-dts-marvell-mmp3-dell-ariel-merge-parts-from-linux-m.patch
 107416ff25b85f1ae28cb44bbe859f854f075927437c0e6b1f6fe687baff68410ed7deac7b1d44bfca4f4868964105941800ee3887da8d12efd9d893c43d755d  0003-dts-marvell-mmp-dell-ariel-add-framebuffer.patch
 5ba185f8e3665189da7f06891e3ea99b68a215a6c568901106568f42d5f0decd156981632dc19553cb2c0862bb2f5c82836d6b02a85e246e3bb555a493396683  0004-arm-boot-dts-marvell-mmp3.dtsi-fix-dma-interrupts.patch
-5892942f78f06a2080640e0adbcc9449d38a742af436bb10ef94ed9e058dbfb8165f92cfe0fb47d78a35100391a3d7e7c282e154d245a9c3f3e08b88b31fe615  linux-nura-marvell-6.18.66.tar.xz
-ec63c7daade0d9dc7ba3acdff18d71afec7493187fc0f873a2b9ede7812f1fe17f82b0232e9748ba63b67a1ffda695964ebb2e18f0c6865ab9c560c007cf04b4  config-nura-marvell.armv7
+fbff71ff67471d02adabc31b7a3c4a58505b83863aff76ab2d57b6a4b592c3aa6ec968b2c6e97020e953366b569ea55309dd636a388e95f6e80e4a52b039941a  linux-nura-marvell-6.18.71.tar.xz
+3fc6db896861fcf6e5bf3a0bb820c21872d7f28081146c6a45c433b9754c6bbe91f66f065bb43ec131e0989b0176ae1ed5a2c0bac8efe06058cd2ff115b9e000  config-nura-marvell.armv7
 "
