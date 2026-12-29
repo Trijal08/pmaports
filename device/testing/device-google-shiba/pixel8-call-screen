@@ -1,0 +1,179 @@
+#!/usr/bin/python3
+# Turn the screen and the touch off while the phone is at the ear in a call.
+# Plasma does not do this on its desktop, and an ear would press buttons.
+import glob
+import shutil
+import signal
+import subprocess
+import sys
+import time
+try:
+    import gi
+    gi.require_version('Gio', '2.0')
+    from gi.repository import Gio, GLib
+except (ImportError, ValueError) as e:
+    print(f'PyGObject is missing, the screen will stay on in calls: {e}', flush=True)
+    sys.exit(78)                # the service is not started again for this one
+
+MM = 'org.freedesktop.ModemManager1'
+TALK = {1, 2, 4}            # dialing, ringing out, active
+POLL = 300                  # ms, only during a call
+ASK = 2                     # seconds until it asks again where the sound goes
+OFF = '4'                   # for bl_power. The brightness itself belongs to the desktop
+calls = {}
+timer = 0
+dark = False
+sensor = touch = panel = None
+system = asked = ear = None
+
+
+def read(path):
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except OSError:
+        return ''
+
+
+def write(path, value):
+    try:
+        with open(path, 'w') as f:
+            f.write(str(value))
+    except OSError as e:
+        print(path, e, flush=True)
+
+
+def find(pattern, name):
+    return next((d for d in glob.glob(pattern) if name in read(d + '/name').lower()), None)
+
+
+def look_up():
+    """The parts for this, at the start of each call: the sensor can come long after this program."""
+    global sensor, touch, panel, asked
+    asked = None
+    sensor = find('/sys/bus/iio/devices/iio:device*', 'usf_prox')
+    touch = find('/sys/class/input/input*', 'goodix')
+    panels = sorted(glob.glob('/sys/class/backlight/*'))
+    panel = next((p for p in panels if '.dsi.' in p), panels[0] if panels else None)    # not a monitor
+    for name, part in (('sensor at the ear', sensor), ('touch screen', touch), ('screen', panel)):
+        if not part:
+            print(f'the {name} is missing', flush=True)
+
+
+def near():
+    value = read(sensor + '/in_proximity_raw') if sensor else ''
+    level = read(sensor + '/in_proximity_nearlevel') if sensor else ''
+    return value.isdigit() and int(value) >= int(level or 1)
+
+
+def at_ear():
+    # the bottom speaker is only silent for the earpiece
+    try:
+        r = subprocess.run(['amixer', '-c', 'aocaudio', 'cget', 'name=R Digital PCM Volume'],
+                           capture_output=True, text=True, timeout=2)
+    except (OSError, subprocess.SubprocessError) as e:
+        print('cannot ask where the sound goes:', e, flush=True)
+        return False
+    return ': values=0\n' in r.stdout
+
+
+def screen(on):
+    global dark
+    if on and dark:
+        dark = False
+        if touch:
+            write(touch + '/inhibited', 0)
+        write(panel + '/bl_power', 0)
+        print('screen on', flush=True)
+    elif not on and panel:
+        # Each time, as the kernel turns the light on again with the screen
+        if touch and read(touch + '/inhibited') != '1':
+            write(touch + '/inhibited', 1)
+        if read(panel + '/bl_power') != OFF:
+            write(panel + '/bl_power', OFF)
+        if not dark:
+            dark = True
+            print('screen off', flush=True)
+
+
+def covered():
+    """Something is near, and the sound is at the ear. To ask for that starts a program, so not each time."""
+    global asked, ear
+    if not near():
+        asked = None
+        return False
+    if not dark and (asked is None or time.monotonic() - asked >= ASK):
+        ear = at_ear()
+        asked = time.monotonic()
+    return dark or ear
+
+
+def poll():
+    screen(not covered())
+    return True
+
+
+def update():
+    global timer
+    talking = any(s in TALK for s in calls.values())
+    if talking and not timer:
+        look_up()
+        timer = GLib.timeout_add(POLL, poll)
+    elif not talking and timer:
+        GLib.source_remove(timer)
+        timer = 0
+        screen(True)
+
+
+def state_changed(bus, sender, path, iface, name, args):
+    calls[path] = args.unpack()[1]
+    update()
+
+
+def call_deleted(bus, sender, path, iface, name, args):
+    calls.pop(args.unpack()[0], None)
+    update()
+
+
+def owner_changed(bus, sender, path, iface, name, args):
+    if not args.unpack()[2]:
+        calls.clear()
+        update()
+
+
+def known_calls():
+    """The calls that ModemManager has already. It only tells changes, and an active call has none until it ends."""
+    def ask(path, iface, method, args=None):
+        return system.call_sync(MM, path, iface, method, args, None, Gio.DBusCallFlags.NO_AUTO_START, 5000, None).unpack()[0]
+    try:
+        objects = ask('/' + MM.replace('.', '/'), 'org.freedesktop.DBus.ObjectManager', 'GetManagedObjects')
+    except GLib.Error:          # it does not run
+        return
+    for o in objects.values():
+        for path in o.get(MM + '.Modem.Voice', {}).get('Calls', []):
+            try:
+                calls[path] = ask(path, 'org.freedesktop.DBus.Properties', 'Get', GLib.Variant('(ss)', (MM + '.Call', 'State')))
+            except GLib.Error:  # over in the meantime
+                pass
+
+
+def main():
+    global system
+    if not shutil.which('amixer'):
+        print('amixer (alsa-utils) is missing, the screen will stay on in calls', flush=True)
+    system = bus = Gio.bus_get_sync(Gio.BusType.SYSTEM)
+    F = Gio.DBusSignalFlags.NONE
+    bus.signal_subscribe(MM, MM + '.Call', 'StateChanged', None, None, F, state_changed)
+    bus.signal_subscribe(MM, MM + '.Modem.Voice', 'CallDeleted', None, None, F, call_deleted)
+    bus.signal_subscribe('org.freedesktop.DBus', 'org.freedesktop.DBus', 'NameOwnerChanged',
+                         '/org/freedesktop/DBus', MM, F, owner_changed)
+    known_calls()
+    update()
+    loop = GLib.MainLoop()
+    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, loop.quit)
+    loop.run()
+    screen(True)
+
+
+if __name__ == '__main__':
+    main()
