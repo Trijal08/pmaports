@@ -1,0 +1,81 @@
+#!/bin/sh
+# Speaker level of the Pixel 8, as Android has it (mixer_paths_aidl.xml).
+#
+# The gain stays at 0 until the protection firmware of both amplifiers runs and
+# has the factory calibration of this phone. Without it the firmware does not
+# know how warm the voice coils get. Do not raise the gain anywhere else.
+CAL=/lib/firmware/google/shiba/speaker.cal
+GAIN=17
+
+ctl() {
+	amixer -q -c aocaudio cset "name=$1" "$2" >/dev/null 2>&1
+}
+
+quiet() {
+	ctl "Analog PCM Volume" 0
+	ctl "R Analog PCM Volume" 0
+}
+
+fail() {
+	quiet
+	echo "$1, the speakers stay quiet" >&2
+	exit 1
+}
+
+# load_cal <control prefix> <24 bytes of the file>: resistance, status, checksum
+# and ambient temperature of one speaker
+load_cal() {
+	prefix=$1
+	shift
+	ctl "$prefix CAL_R" "0,0,$2,$1" &&
+		ctl "$prefix CAL_STATUS" 0,0,0,1 &&
+		ctl "$prefix CAL_CHECKSUM" "0,0,${10},$9" &&
+		ctl "$prefix CAL_AMBIENT" "0,0,0,${13}"
+}
+
+# A stored state of the mixer can have a gain already
+quiet
+
+[ -s "$CAL" ] || fail "no calibration of the speakers"
+# shellcheck disable=SC2046 # one word for each byte
+set -- $(od -An -v -tu1 "$CAL")
+[ $# -eq 48 ] || fail "the calibration of the speakers is not complete"
+
+for amp in "" "R "; do
+	ctl "${amp}DSP1 Firmware" Protection &&
+		ctl "${amp}DSP RX1 Source" ASPRX1 &&
+		ctl "${amp}DSP RX2 Source" ASPRX2 &&
+		ctl "${amp}ASP TX1 Source" VMON &&
+		ctl "${amp}ASP TX2 Source" IMON &&
+		ctl "${amp}PCM Source" DSP &&
+		ctl "${amp}DSP1 Preload Switch" on ||
+		fail "cannot set up the protection"
+done
+
+# The firmware loads in the background, its controls appear when it is there
+i=0
+until amixer -c aocaudio cget "name=DSP1 Protection cd CAL_R" >/dev/null 2>&1 &&
+	amixer -c aocaudio cget "name=R DSP1 Protection cd CAL_R" >/dev/null 2>&1; do
+	i=$((i + 1))
+	[ $i -le 10 ] || fail "the protection firmware did not load"
+	sleep 1
+done
+sleep 1
+
+load_cal "DSP1 Protection cd" "$@" || fail "the protection did not take the calibration"
+shift 24
+load_cal "R DSP1 Protection cd" "$@" || fail "the protection did not take the calibration"
+
+# The top speaker plays left and the bottom one right
+ctl "DSP1 Protection cd CH_BAL" 0,0,0,0
+ctl "R DSP1 Protection cd CH_BAL" 0,127,255,255
+
+# 0 dB
+ctl "Digital PCM Volume" 817
+ctl "R Digital PCM Volume" 817
+ctl "DRE Switch" on
+ctl "R DRE Switch" on
+
+ctl "Analog PCM Volume" $GAIN && ctl "R Analog PCM Volume" $GAIN ||
+	fail "cannot set the gain"
+echo "speakers at gain $GAIN with protection"

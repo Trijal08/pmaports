@@ -1,0 +1,153 @@
+#!/usr/bin/python3
+"""Tell the light sensor how much of its light comes from the screen itself.
+
+The sensor sits below the screen. Like Android's sensor service this looks how
+bright the picture right above it is, works out the light that this sends into
+the sensor for the current brightness, and hands it to the kernel. The sensor
+firmware takes it away from what it measures. The formula is the one in the
+sensor settings of the phone, and the display chip does the looking.
+"""
+import glob, math, os, signal, sys, time
+
+SETTINGS = '/usr/lib/firmware/google/usf/shiba/'
+SECTION = '+/dev/tmd3719/0/als'
+SAME = 0.01             # smallest change worth telling
+
+
+def read(path):
+    with open(path) as f:
+        return f.read().strip()
+
+
+def settings(lines, section):
+    """The properties of one section of a registry file, the last one wins."""
+    out, inside = {}, False
+    for line in lines:
+        line = line.split('#')[0].strip()
+        if line.startswith('+'):
+            inside = line == section
+        elif inside and '=' in line:
+            k, v = line.split('=', 1)
+            out[k.strip()] = v.split()
+    return out
+
+
+class Formula:
+    """light = picture term(luma, level) * brightness term(level)"""
+    def __init__(self, s):
+        self.luma = self.terms(s, 'histo_luma_eq')
+        self.level = self.terms(s, 'histo_dbv_eq')
+        self.weights = [int(s['histo_weight_' + c][0]) for c in 'rgb']
+        l, t, r, b = (int(s['histo_roi_' + k][0]) for k in ('left', 'top', 'right', 'bottom'))
+        self.area = (l, t, r - l, b - t)
+        self.fallback = float(s['histo_fallback_luma'][0])
+
+    @staticmethod
+    def terms(s, name):
+        out = []
+        for i in range(16):
+            v = s.get(f'{name}{i}')
+            if v:
+                out.append((int(v[0]), int(v[1]), int(v[2]), [float(x) for x in v[3:]]))
+        return out
+
+    @staticmethod
+    def term(terms, level, x):
+        for first, last, kind, c in terms:
+            if first <= level <= last:
+                if kind == 1:
+                    return c[0] + c[1] * math.log(x + c[2])
+                return sum(k * x ** n for n, k in enumerate(c))
+        return 0.0
+
+    def light(self, luma, level):
+        return max(0.0, self.term(self.luma, level, luma) * self.term(self.level, level, level))
+
+
+def mean(bins):
+    n = sum(bins)
+    return sum(i * b for i, b in enumerate(bins)) / n if n else None
+
+
+class Picture:
+    def __init__(self, formula):
+        self.path = sorted(glob.glob('/sys/kernel/debug/dri/*/crtc-*/histogram'))[0]
+        self.ask = 'post {} {} {} {} {} {} {}'.format(*formula.weights, *formula.area)
+        self.on = False
+
+    def luma(self):
+        bins = [int(x) for x in read(self.path).split()]
+        if not bins or not sum(bins):
+            self.start()        # forgotten when the screen was off
+            return None
+        return mean(bins)
+
+    def start(self):
+        try:
+            with open(self.path, 'w') as f:
+                f.write(self.ask)
+            self.on = True
+        except OSError:
+            pass                # the screen is off
+
+    def stop(self):
+        if self.on:
+            try:
+                with open(self.path, 'w') as f:
+                    f.write('off')
+            except OSError:
+                pass
+            self.on = False
+
+
+def find():
+    sensor = next(d for d in glob.glob('/sys/bus/iio/devices/iio:device*') if read(d + '/name') == 'usf_als')
+    glow = os.path.realpath(sensor + '/..') + '/panel_glow'
+    return sensor, glow, glob.glob('/sys/class/backlight/*')[0]
+
+
+def main():
+    with open(sorted(glob.glob(SETTINGS + os.environ.get('PIXEL8_ALS', 'shiba_dvt') + '.reg'))[0]) as f:
+        formula = Formula(settings(f, SECTION))
+    sensor, out, panel = find()
+    picture, told, show, always = Picture(formula), -1.0, '--show' in sys.argv, '--always' in sys.argv
+    signal.signal(signal.SIGTERM, lambda *a: sys.exit(0))
+    try:
+        while True:
+            level = int(read(panel + '/actual_brightness'))
+            if not (always or read(out) == '1') or not level:
+                picture.stop()
+                time.sleep(2)
+                continue
+            luma = picture.luma()
+            if luma is None:
+                time.sleep(.1)
+                luma = picture.luma()
+            if luma is None:
+                luma = formula.fallback
+            light = formula.light(luma, level)
+            if abs(light - told) > max(SAME, told * SAME):
+                with open(out, 'w') as f:
+                    f.write(f'{round(light * 1000)} {round(luma * 1000)}')
+                told = light
+            if show:
+                print(f'level {level} picture {luma:.1f} light {light:.2f}', flush=True)
+            time.sleep(.25)
+    finally:
+        picture.stop()
+
+
+def self_test():
+    text = ['+/x', 'histo_weight_r=1', SECTION, 'histo_luma_eq0=0 208 0 0e0', 'histo_luma_eq1=209 4096 0 0e0 7.87649495E-04 9.91676468E-06 9.30633047E-09',
+            'histo_dbv_eq0=0 208 0 0e0', 'histo_dbv_eq1=209 1115 0 1.15276982E+00 -7.71696917E-04 3.50379344E-06 -8.42689794E-10',
+            'histo_dbv_eq2=1116 3514 0 -1.03807638E+00 7.40530243E-03 # x', 'histo_weight_r=146', 'histo_weight_g=806', 'histo_weight_b=72',
+            'histo_roi_left=260', 'histo_roi_top=260', 'histo_roi_right=400', 'histo_roi_bottom=400', 'histo_fallback_luma=128.0', '+/y', 'histo_weight_r=9']
+    f = Formula(settings(text, SECTION))
+    assert f.area == (260, 260, 140, 140) and f.weights == [146, 806, 72]
+    assert f.light(255, 100) == 0 and abs(f.light(255, 3514) - 24.98) < 0.1 and f.light(0, 3000) == 0
+    assert mean([0, 0, 4]) == 2 and mean([0, 0]) is None
+    print('ok')
+
+
+if __name__ == '__main__':
+    self_test() if '--self-test' in sys.argv else main()

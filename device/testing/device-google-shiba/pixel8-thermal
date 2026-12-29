@@ -1,0 +1,136 @@
+#!/usr/bin/python3
+"""Keep the case of the phone comfortable, with the limits of Android.
+
+Android works out the temperature of the case from the sensors on the board and
+the battery, and slows the processor and the graphics down step by step above
+39 °C. This does the same with the same numbers (thermal_info_config.json of the
+Pixel 8). The kernel has its own, higher limits, which stay in force.
+"""
+import glob, os, signal, subprocess, sys, time
+
+ZONES = ('north', 'camera', 'soc-board', 'charging', 'display', 'battery', 'neutral', 'skin', 'usb-pwr')
+# Nine spots of the case: weight of each zone above, and an offset in °C. The hottest counts.
+SPOTS = (((.06, .15, .30, .09, 0, .36, 0, 0, 0), -0.25),
+         ((.13, .24, .19, .06, .30, .03, .07, 0, .01), -2.14),
+         ((.03, .01, 0, .01, .07, .34, .01, .41, .05), 1.88),
+         ((.27, .10, .09, .25, .01, .17, .03, .01, .02), 0.74),
+         ((0, 0, .07, 0, .18, .21, .12, .03, .24), 3.45),
+         ((.10, .64, .16, 0, 0, 0, 0, 0, 0), 2.18),
+         ((.02, .08, .32, .28, 0, .12, .06, 0, 0), 1.82),
+         ((0, .15, 0, 0, .06, .07, .14, .35, .11), 3.11),
+         ((0, 0, 0, 0, .29, .21, .25, .02, .07), 4.68))
+# From this temperature on, each may go down this many speed steps:
+#         °C   small  middle  big  graphics
+LIMITS = ((39.0, (2, 6, 8, 0)), (41.0, (6, 9, 12, 0)), (43.0, (8, 11, 13, 0)),
+          (45.0, (8, 11, 13, 8)), (46.5, (8, 11, 13, 9)), (52.0, (9, 14, 14, 11)))
+STEP = (1, 2, 2, 1)     # how many steps down at once; always one up
+COOLER = 1.9            # speed up again this far below a limit
+AT_ONCE = 52.0          # no steps from here on
+CASE_OFF, BATTERY_OFF = 55.0, 60.0
+
+
+def case_temperature(t):
+    return max(sum(w * x for w, x in zip(ws, t)) + off for ws, off in SPOTS)
+
+
+def next_steps(now, temp):
+    """The speed steps to take off next, from those taken off now."""
+    hot = [m for limit, m in LIMITS if temp >= limit]
+    warm = [m for limit, m in LIMITS if temp >= limit - COOLER]
+    most = hot[-1] if hot else (0, 0, 0, 0)
+    keep = warm[-1] if warm else (0, 0, 0, 0)
+    if temp >= AT_ONCE:
+        return most
+    out = []
+    for n, m, k, s in zip(now, most, keep, STEP):
+        out.append(min(m, n + s) if n < m else n - 1 if n > k else n)
+    return tuple(out)
+
+
+def read(path):
+    with open(path) as f:
+        return f.read().strip()
+
+
+class Speed:
+    """The highest allowed speed of one processor cluster or the graphics."""
+    def __init__(self, path, steps):
+        self.path = path
+        self.steps = sorted(steps, reverse=True)
+        self.taken = 0
+
+    def take(self, n):
+        n = min(n, len(self.steps) - 1)
+        if n != self.taken:
+            with open(self.path, 'w') as f:
+                f.write(str(self.steps[n]))
+            self.taken = n
+
+
+def find_speeds():
+    out = []
+    for cpu in (0, 4, 8):
+        d = f'/sys/devices/system/cpu/cpu{cpu}/cpufreq/'
+        out.append(Speed(d + 'scaling_max_freq', map(int, read(d + 'scaling_available_frequencies').split())))
+    d = glob.glob('/sys/class/devfreq/*.gpu/')[0]
+    out.append(Speed(d + 'max_freq', map(int, read(d + 'available_frequencies').split())))
+    return out
+
+
+def find_zones():
+    have = {read(z + '/type'): z + '/temp' for z in glob.glob('/sys/class/thermal/thermal_zone*')}
+    return [have['max170xx_battery' if n == 'battery' else n + '-thermal'] for n in ZONES]
+
+
+def main():
+    zones, speeds = find_zones(), find_speeds()
+    signal.signal(signal.SIGTERM, lambda *a: sys.exit(0))
+    last = [None] * len(zones)
+    too_hot, failed = 0, 0
+    show = '--show' in sys.argv
+    try:
+        while True:
+            try:
+                last = [int(read(z)) / 1000 for z in zones]
+                failed = 0
+            except (OSError, ValueError):
+                # A sensor can be busy for a moment, like right after sleep
+                failed += 1
+                if failed > 5:
+                    raise
+                time.sleep(1)
+                continue
+            temp, battery = case_temperature(last), last[ZONES.index('battery')]
+            for s, n in zip(speeds, next_steps(tuple(s.taken for s in speeds), temp)):
+                s.take(n)
+            if show:
+                print(f'case {temp:.1f} battery {battery:.1f} steps', *(s.taken for s in speeds), flush=True)
+            too_hot = too_hot + 1 if temp >= CASE_OFF or battery >= BATTERY_OFF else 0
+            if too_hot == 3:
+                print(f'too hot, turning off: case {temp:.1f} °C, battery {battery:.1f} °C', flush=True)
+                subprocess.run(['systemctl', 'poweroff'])
+            time.sleep(2 if temp >= AT_ONCE else 7 if temp > 37 or any(s.taken for s in speeds) else 10)
+    finally:
+        for s in speeds:
+            s.take(0)
+
+
+def self_test():
+    assert abs(case_temperature((30,) * 9) - (30 * .92 + 4.68)) < 5
+    now, seen = (0, 0, 0, 0), []
+    for t in (38.9, 39, 39, 39, 39, 39, 38, 37.2, 37, 37, 37, 37, 37, 37, 37, 37, 37):
+        now = next_steps(now, t)
+        seen.append(now)
+    assert seen[0] == (0, 0, 0, 0) and seen[1] == (1, 2, 2, 0) and seen[5] == (2, 6, 8, 0)
+    assert seen[7] == (2, 6, 8, 0) and seen[-1] == (0, 0, 0, 0)
+    assert next_steps((0, 0, 0, 0), 53) == (9, 14, 14, 11)
+    now = (0, 0, 0, 0)
+    for _ in range(40):
+        now = next_steps(now, 46.6)
+    assert now == (8, 11, 13, 9)
+    assert next_steps((9, 14, 14, 11), 45) == (8, 13, 13, 10)
+    print('ok')
+
+
+if __name__ == '__main__':
+    self_test() if '--self-test' in sys.argv else main()

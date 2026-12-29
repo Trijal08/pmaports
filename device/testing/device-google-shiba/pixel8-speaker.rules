@@ -1,0 +1,3 @@
+# Load the calibration of the speakers and set their level, each time the sound
+# card appears. A stored state is restored before that, from another rule.
+ACTION=="add", SUBSYSTEM=="sound", KERNEL=="controlC*", ATTRS{id}=="aocaudio", TAG+="systemd", ENV{SYSTEMD_WANTS}+="pixel8-speaker.service"

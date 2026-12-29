@@ -1,0 +1,211 @@
+maintainer="Arjun Talekar <arjun22talekar@gmail.com>"
+pkgname=device-google-shiba
+pkgdesc="Google Pixel 8"
+pkgver=1
+pkgrel=0
+url="https://postmarketos.org"
+license="MIT"
+arch="aarch64"
+options="!check !archcheck"
+# alsa-ucm-conf-zumapro is here as well as in the audio subpackage because the
+# subpackage alone does not get it installed: alsa-utils wants alsa-ucm-conf,
+# apk settles that with the stock package, and then skips the subpackage as
+# conflicting without a word, whatever the provider priority.  That leaves no
+# microphone and no call audio.
+#
+# alsa-utils has the amixer that pixel8-speaker-setup needs.
+depends="
+	alsa-ucm-conf-zumapro
+	alsa-utils
+	pcsc-ifd-se-gto
+	android-tools
+	ffmpeg-libavcodec
+	linux-postmarketos-zumapro
+	libcamera
+	libcamera-ipa
+	firmware-google-shiba-brcm_d0
+	firmware-google-shiba-modem
+	firmware-google-shiba-aoc
+	firmware-google-shiba-audio
+	firmware-google-shiba-haptics
+	firmware-google-shiba-mfc
+	firmware-google-shiba-tpu
+	firmware-google-shiba-dsp
+	linux-firmware-arm
+	linux-firmware-cirrus
+	mesa-vulkan-panfrost
+	soc-google
+	soc-google-gbootctl
+	exynos-modem
+	modemmanager-samsung-sit
+	neard
+	postmarketos-base
+	python3
+"
+# eSIM support. Pinned to the device because both halves are modem transport,
+# not a user preference, and no UI meta pulls either in.
+#
+# exynos-modem-polkit is the gate: without it sit-proxy defaults to --auth none
+# and serves only the root-only /run/sit-proxy/{0,1} sockets, so the desktop
+# backend gets EACCES on connect and the app reports "No eSIM support". The
+# drop-in sets SIT_PROXY_AUTH=polkit, which is what creates the 0.auth endpoint.
+#
+# lpa-gtk is the only GUI frontend for lpac; it pulls exynos-modem-lpa and the
+# patched lpac 2.3.0-r1 (stock r0 dies in euicc_init) in behind it.
+depends="$depends
+	exynos-modem-polkit
+	lpa-gtk
+"
+makedepends="devicepkg-dev"
+subpackages="$pkgname-audio $pkgname-cutouts $pkgname-haptics"
+source="
+	thermal-skin.rules
+	deviceinfo
+	kernel-cmdline.conf
+	gmobile-cutout.conf
+	feedbackd-cirrus.rules
+	feedbackd-theme.json
+	pixel8-speaker-setup
+	pixel8-speaker.service
+	pixel8-speaker.rules
+	pixel8-thermal
+	pixel8-thermal.service
+	pixel8-thermal.rules
+	pixel8-panel-glow
+	pixel8-panel-glow.service
+	light-sensors.rules
+	modem-ims.rules
+"
+
+build() {
+	devicepkg_build $startdir $pkgname
+}
+
+package() {
+	devicepkg_package $startdir $pkgname
+
+	# Keep the skin zone from throttling a phone that has cooled (see the rule).
+	install -Dm644 "$srcdir"/thermal-skin.rules \
+		"$pkgdir"/usr/lib/udev/rules.d/80-thermal-skin.rules
+
+	# Identify the haptic driver to feedbackd and hand the seat's user access
+	# to it. Unconditional because it names the hardware and sets its
+	# permissions, which anything driving force feedback needs, not only the
+	# shell; the tuning that depends on a shell is in the subpackage below.
+	install -Dm644 "$srcdir"/feedbackd-cirrus.rules \
+		"$pkgdir"/usr/lib/udev/rules.d/72-feedbackd-cirrus.rules
+
+	# The amplifiers may only get a gain once their protection firmware has the
+	# calibration of this phone, which UCM can not load.
+	install -Dm755 "$srcdir"/pixel8-speaker-setup \
+		-t "$pkgdir"/usr/libexec/
+	install -Dm644 "$srcdir"/pixel8-speaker.service \
+		-t "$pkgdir"/usr/lib/systemd/system/
+	install -Dm644 "$srcdir"/pixel8-speaker.rules \
+		"$pkgdir"/usr/lib/udev/rules.d/85-pixel8-speaker.rules
+
+	# Android slows the phone down in its thermal service, by a temperature of
+	# the case that it works out from nine sensors, one of them the battery.
+	install -Dm755 "$srcdir"/pixel8-thermal \
+		-t "$pkgdir"/usr/libexec/
+	install -Dm644 "$srcdir"/pixel8-thermal.service \
+		-t "$pkgdir"/usr/lib/systemd/system/
+	install -Dm644 "$srcdir"/pixel8-thermal.rules \
+		"$pkgdir"/usr/lib/udev/rules.d/81-pixel8-thermal.rules
+
+	# Automatic brightness. Like on Android a service works out how much light
+	# the screen sends into the sensor below it, for the firmware to take away.
+	install -Dm755 "$srcdir"/pixel8-panel-glow \
+		-t "$pkgdir"/usr/libexec/
+	install -Dm644 "$srcdir"/pixel8-panel-glow.service \
+		-t "$pkgdir"/usr/lib/systemd/system/
+	install -Dm644 "$srcdir"/light-sensors.rules \
+		"$pkgdir"/usr/lib/udev/rules.d/99-google-shiba-sensors.rules
+
+	# Has to sort after 99-google-komodo-modem.rules of exynos-modem
+	install -Dm644 "$srcdir"/modem-ims.rules \
+		"$pkgdir"/usr/lib/udev/rules.d/99-google-shiba-modem.rules
+}
+
+# Audio, the way the PinePhone's device package carries it: only pulled in once
+# a UI with audio is installed, and nothing in it is a user preference.
+#
+# pinephone-callaudiod rather than callaudiod, which the UI asks for and this
+# provides.  Upstream callaudiod cannot switch the output on a card configured
+# through the use case manager: such a card has one port per sink -- a mapping,
+# and so a sink, per UCM device -- and callaudiod switches output by setting a
+# port on the sink it bound to, so the speakerphone button set its own state
+# and nothing moved.  pinephone-callaudiod switches card profiles instead,
+# which is the only thing that works here, and it needs nothing
+# device-specific: ACP builds its profile names out of any UCM devices called
+# Earpiece, Speaker and Mic.
+audio() {
+	install_if="$pkgname=$pkgver-r$pkgrel postmarketos-base-ui-audio"
+	depends="
+		alsa-ucm-conf-zumapro
+		pinephone-callaudiod
+		postmarketos-base-ui-audio-backend-pipewire
+	"
+
+	mkdir -p "$subpkgdir"
+}
+
+# The display's cutout, for gmobile. It compiles its panels into the library as
+# GResources and reads no directory at runtime, so a panel shipped as a file is
+# found only through GLib's resource overlay -- hence the environment drop-in
+# next to it. Without a panel the shell has no cutout to lay out around and
+# leaves the clock centered underneath it.
+#
+# Named after the SoC-prefixed compatible, as upstream's own Google panels are;
+# gmobile walks every compatible the device tree lists, so either name resolves.
+# That name carries a comma and abuild forbids one in a source file name, so the
+# file is carried under a plain name and renamed on the way in.
+cutouts() {
+	install_if="$pkgname=$pkgver-r$pkgrel gmobile"
+	pkgdesc="$pkgdesc (display cutout)"
+
+	install -Dm644 "$srcdir"/gmobile-cutout.conf \
+		"$subpkgdir"/usr/share/gmobile/display-panels/google,zuma-shiba.json
+
+	mkdir -p "$subpkgdir"/etc/environment.d
+	printf '%s\n' \
+		'G_RESOURCE_OVERLAYS=/mobi/phosh/gmobile/devices/display-panels=/usr/share/gmobile/display-panels' \
+		> "$subpkgdir"/etc/environment.d/90-gmobile-cutouts.conf
+}
+
+# How hard the LRA is driven for UI feedback. feedbackd's stock theme asks for
+# a fifth of full scale for seven milliseconds, which on this actuator is a
+# blunt thud; these are the values the hardware was tuned to in use -- a short,
+# light tick. The override goes in the "quiet" profile because that is where
+# the stock theme puts its vibra feedbacks and the "full" profile inherits
+# them -- overriding "full" instead changes nothing.
+#
+# Named after the first device tree compatible, which is how feedbackd looks a
+# device theme up. That name carries a comma and abuild forbids one in a source
+# file name, so the file is carried under a plain name and renamed on the way in.
+haptics() {
+	install_if="$pkgname=$pkgver-r$pkgrel feedbackd"
+	pkgdesc="$pkgdesc (haptic feedback tuning)"
+
+	install -Dm644 "$srcdir"/feedbackd-theme.json \
+		"$subpkgdir"/usr/share/feedbackd/themes/google,shiba.json
+}
+
+sha512sums="
+8bf656d21a4e3bc10e0c26c8947409582f591aa0487347f4da3a152199828a9a16482b6503ce1ccd7985e6413b9abe6d2378840f7b7ddf7904ca18293924df23  thermal-skin.rules
+5b2bd430df694231ec827ce22c127f037cc0c1a5fba2d79aa2ef319293ce272b6a44e98e44244453c7588df6059501e5a0b035cc9d2189342a8705792aac26eb  deviceinfo
+95cd6fa36f48b2e3b0b29792ea52c36e7b95085a7c5d6b300bf259eabc67f28b7b4a2514ee9c4816f80a0706cd950443e10acaf8ff8cb76118ee95de2d4bbdda  kernel-cmdline.conf
+46fd262f24c19237ee7e309cd1181499daa738cc9bec69a29f045cf11a806417afbbe06fdebc989c65190535884ce7efc1f79bc6405bc7c450069a0d9b93404c  gmobile-cutout.conf
+0da8b49e2ea613a926ad372125df22d9658386abe8e5e5f3190567d7747b7e6ed87accfa1e58b8934ad04b823550445ba4bf7445c9e348c5590639eef390d412  feedbackd-cirrus.rules
+55192c92c4fc36fe139d9458578490389f9c06e50c57617e1a49f3728f0c647c06fb610e4cafc962c4de8415b6f55cac410c52159bc5c8d4108fba5a8353c7cf  feedbackd-theme.json
+74667073b11ca6cb5fd7f44e4cf8816ba773b2735fb38ec17f49c83e82017ccbc4bcd17087ba9a2f90674898eb8693e9964c5e76887d593b69a0a6e5f9494ed1  pixel8-speaker-setup
+7e7cf8913f2fe6fdb2d2ece8e9e0a2e0d29bd8c48ade6f319837e8f64eb06bfe4a38f46b84d06254d0f48b2627b894552b64e1904cfb6461202da1b623349783  pixel8-speaker.service
+1e4814d1a1f3c7c5f92386e48ab58cdd2996b80ee625458af8b9b45d72251bf253f9d08310314e7da0e36f00605bbf4b1b51eb4ac731ad53a819c0d6e5d3fedd  pixel8-speaker.rules
+7f9c3aac39b0259915abd5f48011e56c5cfc354419ec819f76abb5ab82ce36cc93a0efb5723cb66c24338887906608e80a2e1f97c79ac5a30a919a0219f2a68a  pixel8-thermal
+3091316398c3876b13d831d55b59eab192ca6bfb760b9e5876472ff7992db66360c63bbaf3164494fa5793a31455c81dc221b3ab4453bbec405b84d8c3ea441d  pixel8-thermal.service
+6aad9e66a63626c31a6b7d41375df7dc1267230ebf2c7358979d666d860544717a8f3d324bfc5a1ad5a86ca42825436d5899e8569047d78b56b15dfb1b4d6453  pixel8-thermal.rules
+0efdd27a143fe9cc9610b26ca5ec753c0db9d2815cb651ffecb45bfc40e393e3a5c9d3f98d19b7580dd9e8ff3ec969e1716af48a74cfecca4947bcb41fe22eb9  pixel8-panel-glow
+71da4c3ae5ecb35d1be328fc2993c60c82adfc0019b28ca5780a1e814b7da068bc063667173f35387c9d4cf1975cfc4eb93ce37be4fa0b22cc1b7b634d1944b5  pixel8-panel-glow.service
+95095c4c5a9a72c03068ef4eeddccaf5a2e5eb411c086a3f86d6dd030cef87e46727197247212e96e681014544974d7b3e287bdad7f05e4ec9380ce556ec64ca  light-sensors.rules
+5bcc132da5bf331ef1795e4f6518fe1f502f087f05876e459f55453be66eca02d58cef3a396d895007e4d5a04f491edc6a9494f9a858b7591db29c253d4689d0  modem-ims.rules
+"

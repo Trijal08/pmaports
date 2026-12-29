@@ -1,0 +1,11 @@
+[Unit]
+Description=Keep the case of the Pixel 8 comfortable
+# Started by 81-pixel8-thermal.rules when the skin zone is there
+
+[Service]
+ExecStart=/usr/libexec/pixel8-thermal
+Restart=on-failure
+RestartSec=5
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes

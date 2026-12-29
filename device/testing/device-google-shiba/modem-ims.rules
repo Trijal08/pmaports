@@ -1,0 +1,4 @@
+# The rules of exynos-modem have the first SIM attach with the IMS APN if the
+# network refuses IMS, which costs it the data connection. The Pixel 8 gets
+# VoLTE without that.
+ACTION!="remove", SUBSYSTEM=="wwan", DRIVERS=="s5xxx-modem", KERNEL=="wwan*sit0", ENV{ID_MM_SIT_ESCALATE_ATTACH_TO_IMS}="0"

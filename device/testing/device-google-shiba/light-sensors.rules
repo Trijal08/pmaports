@@ -1,0 +1,7 @@
+# The desktop sets the brightness by usf_auto_als, which the firmware makes
+# from the light sensors on both sides, without the light of the screen itself.
+ACTION=="add", SUBSYSTEM=="iio", ATTR{name}=="usf_auto_als", TAG+="systemd", ENV{SYSTEMD_WANTS}+="pixel8-panel-glow.service"
+
+# It takes the first light sensor it finds, so hide those two from it. The laser
+# rangefinder looks out of the back for the cameras.
+SUBSYSTEM=="iio", ATTR{name}=="usf_als|usf_rear_als|vl53l1x", ENV{IIO_SENSOR_PROXY_TYPE}="", ENV{SYSTEMD_WANTS}=""

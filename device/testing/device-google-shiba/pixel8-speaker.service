@@ -1,0 +1,8 @@
+[Unit]
+Description=Speaker protection and level of the Pixel 8
+# Started by 85-pixel8-speaker.rules when the sound card is there
+After=local-fs.target alsa-restore.service alsa-state.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/pixel8-speaker-setup

@@ -1,0 +1,11 @@
+[Unit]
+Description=Take the light of the screen out of the light sensor of the Pixel 8
+# Started by light-sensors.rules when the sensor is there
+
+[Service]
+ExecStart=/usr/libexec/pixel8-panel-glow
+Restart=on-failure
+RestartSec=5
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
