@@ -2,3 +2,5 @@
 # network refuses IMS, which costs it the data connection. The Pixel 8 gets
 # VoLTE without that.
 ACTION!="remove", SUBSYSTEM=="wwan", DRIVERS=="s5xxx-modem", KERNEL=="wwan*sit0", ENV{ID_MM_SIT_ESCALATE_ATTACH_TO_IMS}="0"
+
+ACTION=="add", SUBSYSTEM=="wwan", DRIVERS=="s5xxx-modem", KERNEL=="wwan0at0", TAG+="systemd", ENV{SYSTEMD_WANTS}+="pixel8-modem-check.service"

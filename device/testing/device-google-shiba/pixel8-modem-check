@@ -1,0 +1,30 @@
+#!/bin/sh
+# See that the modem stays up with the settings that it saved. With bad ones it
+# comes online, stops some seconds later and starts again, for ever. The hook in
+# firmware-google-shiba that gives it these settings counts the trials.
+STATE=/var/lib/pixel8
+STAYS=90	# seconds. The driver takes the modem for stable after 60
+
+# The ports get new numbers when the driver starts the modem again
+port() {
+	for f in /sys/class/wwan/wwan0at*; do
+		[ ! -e "$f" ] || ls -di "$f"
+	done | head -n 1
+}
+
+[ -e "$STATE/modem-trial" ] || exit 0
+before=$(port)
+# The phone may go down before the time is over. Then look at once: if the modem
+# is up, that says nothing against it
+trap : TERM
+sleep $STAYS &
+wait $!
+kill $! 2>/dev/null
+
+if [ -n "$before" ] && [ "$(port)" = "$before" ]; then
+	echo "the modem stays up with its saved settings"
+else
+	: > "$STATE/modem-android-settings"
+	echo "the modem did not stay up with its saved settings. From the next start on it gets Android's, as long as $STATE/modem-android-settings is there"
+fi
+rm -f "$STATE/modem-trial"

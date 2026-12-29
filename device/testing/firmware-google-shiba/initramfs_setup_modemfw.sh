@@ -27,7 +27,8 @@ FW=/sysroot/lib/firmware/samsung/s5300
 echo "Initializing early-boot modem storage mounts..."
 
 # 1. Create target directories directly on the persistent storage rootfs
-mkdir -p "$FW/modem_userdata" "$FW/efs" "$FW/persist"
+STATE=/sysroot/var/lib/pixel8
+mkdir -p "$FW/modem_userdata" "$FW/efs" "$FW/persist" "$STATE"
 
 # What is written from here on has the IMEIs and data of the SIM in it
 umask 077
@@ -64,6 +65,26 @@ aside() {
 	mv -f "$SAVED/$1" "$to"
 }
 
+# Bad settings let the modem come online and stop some seconds later, and the
+# driver would start it with the same ones for ever.  So each boot with saved
+# settings is a trial, until pixel8-modem-check of device-google-shiba has seen
+# the modem stay up.  After two trials without an end Android's settings are
+# used.  Remove modem-android-settings to let the modem use its own again.
+TRIAL="$STATE/modem-trial"
+ANDROIDS="$STATE/modem-android-settings"
+USED=
+
+if [ -f "$TRIAL" ] && [ "$(wc -l < "$TRIAL")" -ge 2 ]; then
+	: > "$ANDROIDS"
+fi
+
+if [ -e "$ANDROIDS" ]; then
+	echo "Modem: using Android's settings, because of $ANDROIDS"
+	for f in efs/nv_normal.bin efs/nv_protected.bin replay/dds.bin; do
+		[ ! -e "$SAVED/$f" ] || aside "$f" not-used
+	done
+fi
+
 # whole <copy> <original>: true if nothing is missing in the copy.  exynos-modem
 # gets such a file in parts, and one that lacks some must never reach the modem.
 # So both have the same size and start, and no block of 4096 bytes is empty that
@@ -88,7 +109,7 @@ for nv in nv_normal.bin nv_protected.bin; do
 	[ -f "$SAVED/efs/$nv" ] && [ -f "$FW/efs/$nv" ] &&
 		[ "$SAVED/efs/$nv" -nt "$FW/efs/$nv" ] || continue
 	if whole "$SAVED/efs/$nv" "$FW/efs/$nv"; then
-		mount -o bind "$SAVED/efs/$nv" "$FW/efs/$nv" &&
+		mount -o bind "$SAVED/efs/$nv" "$FW/efs/$nv" && USED=yes &&
 			echo "Modem: $nv as saved by exynos-modem"
 	else
 		aside "efs/$nv" incomplete
@@ -99,6 +120,16 @@ done
 if [ -s "$SAVED/replay/dds.bin" ] &&
    { [ ! -s "$DDS" ] || [ "$SAVED/replay/dds.bin" -nt "$DDS" ]; }; then
 	DDS="$SAVED/replay/dds.bin"
+	USED=yes
+fi
+
+# Only systemd starts pixel8-modem-check, so without it no trial would ever end
+if [ -n "$USED" ] && [ -e /sysroot/usr/libexec/pixel8-modem-check ] &&
+   [ -e /sysroot/usr/lib/systemd/systemd ]; then
+	echo trial >> "$TRIAL"
+	sync
+else
+	rm -f "$TRIAL"
 fi
 
 # Emit a little-endian u32.  Build the escape string first, then print it --
