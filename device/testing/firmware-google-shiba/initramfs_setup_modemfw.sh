@@ -29,6 +29,9 @@ echo "Initializing early-boot modem storage mounts..."
 # 1. Create target directories directly on the persistent storage rootfs
 mkdir -p "$FW/modem_userdata" "$FW/efs" "$FW/persist"
 
+# What is written from here on has the IMEIs and data of the SIM in it
+umask 077
+
 # 2. Mount each hardware partition directly into the /sysroot path
 # These will stay cleanly mounted and transfer straight over to the running OS
 #
@@ -52,20 +55,49 @@ DDS="$FW/modem_userdata/replay/dds.bin"
 # it has its own copies.  The modem gets what was saved last.
 SAVED=/sysroot/var/lib/exynos-modem
 
-# saved_newer <copy> <original>: true if the copy is complete and the newest
-saved_newer() {
-	[ -f "$1" ] && [ -f "$2" ] && [ "$1" -nt "$2" ] &&
-		[ "$(wc -c < "$1")" -eq "$(wc -c < "$2")" ]
+# aside <file> <why>: exynos-modem serves what it has to the modem, so a file that
+# must not be used has to go.  The first one stays, as it may show what went
+# wrong, and those of later boots replace each other.
+aside() {
+	to="$SAVED/$1.$2"
+	[ ! -e "$to" ] || to="$to-latest"
+	mv -f "$SAVED/$1" "$to"
+}
+
+# whole <copy> <original>: true if nothing is missing in the copy.  exynos-modem
+# gets such a file in parts, and one that lacks some must never reach the modem.
+# So both have the same size and start, and no block of 4096 bytes is empty that
+# the original has filled.  The other way round is fine, the modem may fill one.
+whole() {
+	[ "$(wc -c < "$1")" -eq "$(wc -c < "$2")" ] || return 1
+	{ od -An -v -tx1 "$1"; echo end; od -An -v -tx1 "$2"; } | awk '
+		$1 == "end" { second = 1; n = 0; next }
+		n == 0 { magic[second + 0] = $1 $2 $3 $4 }
+		/[1-9a-f]/ { full[second + 0, int(n / 256)] = 1 }
+		{ n++ }
+		END {
+			bad = magic[0] != magic[1]
+			for (i = 0; i * 256 < n; i++)
+				if (full[1, i] && !full[0, i])
+					bad = 1
+			exit bad
+		}'
 }
 
 for nv in nv_normal.bin nv_protected.bin; do
-	if saved_newer "$SAVED/efs/$nv" "$FW/efs/$nv"; then
+	[ -f "$SAVED/efs/$nv" ] && [ -f "$FW/efs/$nv" ] &&
+		[ "$SAVED/efs/$nv" -nt "$FW/efs/$nv" ] || continue
+	if whole "$SAVED/efs/$nv" "$FW/efs/$nv"; then
 		mount -o bind "$SAVED/efs/$nv" "$FW/efs/$nv" &&
 			echo "Modem: $nv as saved by exynos-modem"
+	else
+		aside "efs/$nv" incomplete
+		echo "Modem: WARNING $nv of exynos-modem is not complete, taking Android's"
 	fi
 done
 
-if [ -s "$SAVED/replay/dds.bin" ] && [ "$SAVED/replay/dds.bin" -nt "$DDS" ]; then
+if [ -s "$SAVED/replay/dds.bin" ] &&
+   { [ ! -s "$DDS" ] || [ "$SAVED/replay/dds.bin" -nt "$DDS" ]; }; then
 	DDS="$SAVED/replay/dds.bin"
 fi
 
@@ -222,7 +254,10 @@ fi
 # ---------------------------------------------------------------------------
 REPLAY_SIZE=524288
 
-if [ -r "$DDS" ]; then
+# The modem stops shortly after the start with one of an earlier boot
+rm -f "$FW/replay_region.bin"
+
+if [ -s "$DDS" ]; then
 	SZ=$(wc -c < "$DDS")
 	if [ "$SZ" -le $((REPLAY_SIZE - 1536)) ]; then
 		HDR=$(mktemp)

@@ -1,7 +1,7 @@
 maintainer="Arjun Talekar <arjun22talekar@gmail.com>"
 pkgname=firmware-google-shiba
 pkgver=20261228
-pkgrel=0
+pkgrel=1
 pkgdesc="Firmware for Google Pixel 8"
 subpackages="
 	$pkgname-brcm_d0
@@ -260,6 +260,6 @@ dsp() {
 
 sha512sums="
 106db3f82e8e3a90a968962124d8dad6e3375e0542810758f9d1b3ed801fc20828cf46654c90010064ce80911a8c66a6cf45cda08310cb1d6276d8de6948e455  firmware-google-shiba-1f9f214170c71e87906073c7cafe101d060cf9a6.tar.gz
-cd9ca309f81e8c0220827ed12018e0f2aab4a12b822a308b5e3d1c308ecf2d5b6488ae8bf041dc30fa812ba636cee07fd9e3a8bb8306f278df900d87b444838e  initramfs_setup_modemfw.sh
+49ae510c4a92c95db573946649f725474c857c93008acd9d848bfa1d9fb838379207a6f453f8861f14d13bf26f792ab42a25530e36eb76691b0f7712c002d5e4  initramfs_setup_modemfw.sh
 b0ab040928d08c59723088484ecec950a2b0f0605f91f240139a2511fc1110dc2fa934851dfa980a43343341366637c7a8406712d0fb844b911999d83e550122  aosp-carrier-defaults.txt
 "
