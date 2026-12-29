@@ -7,7 +7,7 @@ deviceinfo_name="Pixel 9 Pro Fold"
 deviceinfo_manufacturer="Google"
 deviceinfo_codename="google-comet"
 deviceinfo_year="2024"
-deviceinfo_dtb="exynos/google/zumapro-comet"
+deviceinfo_dtb="exynos/google/gs401-comet"
 deviceinfo_arch="aarch64"
 
 # Device related

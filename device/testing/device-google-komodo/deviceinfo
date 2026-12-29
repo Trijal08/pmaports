@@ -7,7 +7,7 @@ deviceinfo_name="Pixel 9 Pro XL"
 deviceinfo_manufacturer="Google"
 deviceinfo_codename="google-komodo"
 deviceinfo_year="2024"
-deviceinfo_dtb="exynos/google/zumapro-komodo"
+deviceinfo_dtb="exynos/google/gs401-komodo"
 deviceinfo_arch="aarch64"
 
 # Device related

@@ -7,7 +7,7 @@ deviceinfo_name="Pixel 9a"
 deviceinfo_manufacturer="Google"
 deviceinfo_codename="google-tegu"
 deviceinfo_year="2024"
-deviceinfo_dtb="exynos/google/zumapro-tegu"
+deviceinfo_dtb="exynos/google/gs401-tegu"
 deviceinfo_arch="aarch64"
 
 # Device related

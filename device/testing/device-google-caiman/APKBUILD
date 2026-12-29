@@ -2,7 +2,7 @@ maintainer="Trijal Saha <trijalsaha2012@gmail.com>"
 pkgname=device-google-caiman
 pkgdesc="Google Pixel 9 Pro"
 pkgver=1
-pkgrel=14
+pkgrel=15
 url="https://postmarketos.org"
 license="MIT"
 arch="aarch64"
@@ -147,7 +147,7 @@ cutouts() {
 	pkgdesc="$pkgdesc (display cutout)"
 
 	install -Dm644 "$srcdir"/gmobile-cutout.conf \
-		"$subpkgdir"/usr/share/gmobile/display-panels/google,zumapro-caiman.json
+		"$subpkgdir"/usr/share/gmobile/display-panels/google,gs401-caiman.json
 
 	mkdir -p "$subpkgdir"/etc/environment.d
 	printf '%s\n' \
@@ -176,8 +176,8 @@ haptics() {
 sha512sums="
 8bf656d21a4e3bc10e0c26c8947409582f591aa0487347f4da3a152199828a9a16482b6503ce1ccd7985e6413b9abe6d2378840f7b7ddf7904ca18293924df23  thermal-skin.rules
 01a2d0589f317b5c287fecde2388995d356cd8ed0bd6898686c0c5687d8c53cb134315d986651ff37ab6cc67b06e0fefdf09cec5e607ae3f6463855a39d33140  thermal-usb-pwr.rules
-229a3aea30ce1f7e59e99eedee6aee0b7685a3a811777040a4b521973b5dcc8361ae7ead8a81fcf4caa6484bcfb1413331e680751c6d5b8411cb4ca1ebae8db4  deviceinfo
-0b7876fc01f653e5e6035d5703f942926e79f57940908e5199c38597bdb1269994b7a4869c61321a5578aff85480351c386bd007d55c6b701eb6e87ef738e37f  kernel-cmdline.conf
+cfe0115a69cbe4c1c8c9108e503138551c8e669bfd51cb297079bb698049fc3cfc08f91046a0b801c52c2adcfff7025dc2e05dd7e6a02c48514772810b21a00f  deviceinfo
+f697b2ba6fcc9da88a51cfaf70d0cc937d6324d0e7a6382e4cc530139faad534eeb9c3cdebaa27d363537c916d664b19b4f0eb3cd26535b5eb3e6c6b7f754e84  kernel-cmdline.conf
 65dfcbed8fa924925b6a88e0f1ebc2025a8d8e3ccc4f7df2098afeab8fda9073ee8f61842b5772b3c03c3022ca1ac7ccf8e06f87e19c2059df33c503468cdb93  gmobile-cutout.conf
 0da8b49e2ea613a926ad372125df22d9658386abe8e5e5f3190567d7747b7e6ed87accfa1e58b8934ad04b823550445ba4bf7445c9e348c5590639eef390d412  feedbackd-cirrus.rules
 56f1b72947df8929afaee6692734575be5de952860a796df9f1220f265a882e331ff1eaedbad30690b76cd71fa434dfb90a20122d65bf1e9716bd13c20c6e88c  feedbackd-theme.json

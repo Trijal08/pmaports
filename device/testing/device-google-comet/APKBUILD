@@ -2,7 +2,7 @@ maintainer="Trijal Saha <trijalsaha2012@gmail.com>"
 pkgname=device-google-comet
 pkgdesc="Google Pixel 9 Pro Fold"
 pkgver=1
-pkgrel=8
+pkgrel=9
 url="https://postmarketos.org"
 license="MIT"
 arch="aarch64"
@@ -101,6 +101,6 @@ audio() {
 }
 
 sha512sums="
-e11f74d9284c31f0f7e8cc3dd3abbd76f4110efaee37841ac12a2c0f27c558b24f8f7ceb70e09641b6f8b985eed96737663f678e3bed620ea2462ba0dc04681b  deviceinfo
-0b7876fc01f653e5e6035d5703f942926e79f57940908e5199c38597bdb1269994b7a4869c61321a5578aff85480351c386bd007d55c6b701eb6e87ef738e37f  kernel-cmdline.conf
+30ae67c39cf41c3213451243a0b71b3c3338ea85c208cfb89cac72226c8cc89b4a8ede5c89d5fad547c0caf5cd9f33ae3dd62ddf8c3f1cf41d6dd6f02ddabd6d  deviceinfo
+f697b2ba6fcc9da88a51cfaf70d0cc937d6324d0e7a6382e4cc530139faad534eeb9c3cdebaa27d363537c916d664b19b4f0eb3cd26535b5eb3e6c6b7f754e84  kernel-cmdline.conf
 "
