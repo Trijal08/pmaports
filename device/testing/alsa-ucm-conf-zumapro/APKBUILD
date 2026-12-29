@@ -1,7 +1,7 @@
 maintainer="Trijal Saha <trijalsaha2012@gmail.com>"
 pkgname=alsa-ucm-conf-zumapro
 pkgver=1
-pkgrel=4
+pkgrel=5
 pkgdesc="ALSA UCM configuration for Google Zuma(Pro) devices"
 url="https://github.com/Trijal08/alsa-ucm-conf"
 arch="aarch64"
@@ -17,6 +17,7 @@ _commit="93cbbc15565e8e377e967c97aac71bfe58f84531"
 source="
 	$pkgname-$_commit.tar.gz::https://github.com/$_owner/$_repository/archive/$_commit.tar.gz
 	51-aoc-no-mmap.conf
+	0001-Google-support-the-Pixel-8-shiba.patch
 "
 options="!check"
 builddir="$srcdir/$_repository-$_commit"
@@ -35,4 +36,5 @@ package() {
 sha512sums="
 707874cab2395fe907531cc2069dc84729ba50e3363e98171be9696b03c7fdc1c5497a9d7b091f2490b56a089bb4078dad7b2f0010ee0c4a7819b1802c1a5f9e  alsa-ucm-conf-zumapro-93cbbc15565e8e377e967c97aac71bfe58f84531.tar.gz
 5f4a82f814b66504ca4577bf9beb016a507b3c673087686821da153dc62078eef9d479d2a4ff8ebfe347bafc3c6a9662a263905a42c0de8c4f855247c9128125  51-aoc-no-mmap.conf
+a6524dc6608ab912d7d90fddf29b401c87e9ebf7571f27fae57a2cc0d2fffcb02be6dd99cd5317b77b0112cbf348efcec9fc7e358718b6a1fd852d5b631824d1  0001-Google-support-the-Pixel-8-shiba.patch
 "
