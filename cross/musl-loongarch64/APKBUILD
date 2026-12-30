@@ -9,7 +9,7 @@ fi
 maintainer="Oliver Smith <ollieparanoid@postmarketos.org>"
 pkgname=musl-loongarch64
 pkgver=1.2.6
-pkgrel=7
+pkgrel=9
 arch="aarch64 x86_64"
 subpackages="musl-dev-loongarch64:package_dev"
 
@@ -58,6 +58,6 @@ package_dev() {
 }
 
 sha512sums="
-735ab16b26e54a2cd33d9ec7628ba0789f88a70ab629f18d8c9b077c680dcb30265c98080007c3ff3c30aa16851a03fb2ea21234e31e2cafc455e82eac010dd1  musl-1.2.6-r7-loongarch64-edge.apk
-8277a44a3c1d3a93d178923e411c1a0718cd6bdb40fc5d022efff7cb52618f7bc549496c09374e3a56b007f98209340de263d0375630aef20804b1b591b27dc9  musl-dev-1.2.6-r7-loongarch64-edge.apk
+acc0317293207d57e0d1c592d40bbc91d68577efc5a4b8a2ac1b2bec8111356717b1df3116cbafee7728dc8b4655c3317f2291eb592593502e651e5ae76b7366  musl-1.2.6-r9-loongarch64-edge.apk
+00495aa706175a40babcd785cb93a49247683f56d85be4b1c52d7e0240a1761a35e5b78d2f22c0eaf1ab57f9c534d85dc96c4dd322ba9fdebbb74a6ed069dbff  musl-dev-1.2.6-r9-loongarch64-edge.apk
 "

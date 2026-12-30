@@ -9,7 +9,7 @@ fi
 maintainer="Oliver Smith <ollieparanoid@postmarketos.org>"
 pkgname=musl-riscv64
 pkgver=1.2.6
-pkgrel=7
+pkgrel=9
 arch="aarch64 x86_64"
 subpackages="musl-dev-riscv64:package_dev"
 
@@ -58,6 +58,6 @@ package_dev() {
 }
 
 sha512sums="
-2454b96a23bf68d3e8b6a2f4670f0fd8734c319c00f34deb0f7fd31f957b9146eeca35b30e22c5c2bbf21666dd5098d9e075df5538f87cff78da0cf43957ac5e  musl-1.2.6-r7-riscv64-edge.apk
-39d718d6f97080c16ef2566624d4333cfd3533e8221dbdeb17853776c67e22a2ac4d020b5104050d45c05dbfb1ee549c9210e1dd1f8500e1df2cffa5bf4adb38  musl-dev-1.2.6-r7-riscv64-edge.apk
+389de578f7c18c17060f2339d405b107bdb1750d731f60c99ac05a5eb9d0f96d4d693403ac30fb53664f4ee3aa7f157847d828393260d4fb30ea60b1a12ef1b0  musl-1.2.6-r9-riscv64-edge.apk
+8a6b653d471671d2c520767999fe151bae682e1a1a5dfd5789ffe1d07da1c5cf84a8ae7400b901f4d9f937d7a3249e00dcd50a2111180dec47bdeb38e22b9f2b  musl-dev-1.2.6-r9-riscv64-edge.apk
 "
