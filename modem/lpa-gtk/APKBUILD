@@ -1,8 +1,9 @@
 # Contributor: Luca Weiss <luca@lucaweiss.eu>
 # Maintainer: Steffen Deusch <steffen@deusch.me>
 pkgname=lpa-gtk
-pkgver=0.4
-pkgrel=1
+_pkgver=0.4
+pkgver=9999$_pkgver
+pkgrel=0
 pkgdesc="Download and manage eSIM profiles"
 url="https://codeberg.org/lucaweiss/lpa-gtk"
 license="GPL-3.0-only"
@@ -23,7 +24,7 @@ makedepends="
 	libadwaita-dev
 	meson
 	"
-source="$pkgname-$pkgver.tar.gz::https://codeberg.org/lucaweiss/lpa-gtk/archive/$pkgver.tar.gz
+source="$pkgname-$_pkgver.tar.gz::https://codeberg.org/lucaweiss/lpa-gtk/archive/$_pkgver.tar.gz
 	sit-session.patch
 	check-session.py
 	"

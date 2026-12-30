@@ -1,8 +1,9 @@
 # Contributor: Luca Weiss <luca@lucaweiss.eu>
 # Maintainer: Luca Weiss <luca@lucaweiss.eu>
 pkgname=lpac
-pkgver=2.3.0
-pkgrel=1
+_pkgver=2.3.0
+pkgver=9999$_pkgver
+pkgrel=0
 pkgdesc="C-based eUICC LPA"
 url="https://github.com/estkme-group/lpac"
 arch="all"
@@ -22,10 +23,11 @@ makedepends="
 # natively under qemu instead; it is a handful of C files.
 options="!pmb:crossdirect"
 subpackages="$pkgname-dbg"
-source="https://github.com/estkme-group/lpac/archive/v$pkgver/lpac-$pkgver.tar.gz
+source="https://github.com/estkme-group/lpac/archive/v$_pkgver/lpac-$_pkgver.tar.gz
 	fix-stdio-apdu.patch
 	check-stdio.py
 	"
+builddir="$srcdir/$pkgname-$_pkgver"
 
 build() {
 	cmake -B build -G Ninja \
