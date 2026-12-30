@@ -2,7 +2,7 @@ maintainer="Arjun Talekar <arjun22talekar@gmail.com>"
 pkgname=device-google-shiba
 pkgdesc="Google Pixel 8"
 pkgver=8
-pkgrel=0
+pkgrel=1
 url="https://postmarketos.org"
 license="MIT"
 arch="aarch64"
@@ -258,7 +258,7 @@ cutouts() {
 	pkgdesc="$pkgdesc (display cutout)"
 
 	install -Dm644 "$srcdir"/gmobile-cutout.conf \
-		"$subpkgdir"/usr/share/gmobile/display-panels/google,zuma-shiba.json
+		"$subpkgdir"/usr/share/gmobile/display-panels/google,gs301-shiba.json
 
 	mkdir -p "$subpkgdir"/etc/environment.d
 	printf '%s\n' \
@@ -319,7 +319,7 @@ power() {
 sha512sums="
 8bf656d21a4e3bc10e0c26c8947409582f591aa0487347f4da3a152199828a9a16482b6503ce1ccd7985e6413b9abe6d2378840f7b7ddf7904ca18293924df23  thermal-skin.rules
 e39b4195ca715b6ac0d49960b690a003bd7f908ef4948867e421f485a71d1f354007b73cc2cead2bd9836232c0418a47f35ac4f16b6e2757aed8a554891e8ec4  backlight.rules
-5b2bd430df694231ec827ce22c127f037cc0c1a5fba2d79aa2ef319293ce272b6a44e98e44244453c7588df6059501e5a0b035cc9d2189342a8705792aac26eb  deviceinfo
+23076639eef6c8ed762f2d1883a8ff5b94185853dd9c3c4c2094dec3b9c9fad904c2fe1ac6f372870418a3573fc2a74481ef03c919ee0bdf497cc633a572f62f  deviceinfo
 95cd6fa36f48b2e3b0b29792ea52c36e7b95085a7c5d6b300bf259eabc67f28b7b4a2514ee9c4816f80a0706cd950443e10acaf8ff8cb76118ee95de2d4bbdda  kernel-cmdline.conf
 46fd262f24c19237ee7e309cd1181499daa738cc9bec69a29f045cf11a806417afbbe06fdebc989c65190535884ce7efc1f79bc6405bc7c450069a0d9b93404c  gmobile-cutout.conf
 0da8b49e2ea613a926ad372125df22d9658386abe8e5e5f3190567d7747b7e6ed87accfa1e58b8934ad04b823550445ba4bf7445c9e348c5590639eef390d412  feedbackd-cirrus.rules

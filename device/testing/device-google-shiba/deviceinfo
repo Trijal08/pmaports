@@ -7,7 +7,7 @@ deviceinfo_name="Pixel 8"
 deviceinfo_manufacturer="Google"
 deviceinfo_codename="google-shiba"
 deviceinfo_year="2023"
-deviceinfo_dtb="exynos/google/zuma-shiba"
+deviceinfo_dtb="exynos/google/gs301-shiba"
 deviceinfo_arch="aarch64"
 
 # Device related
