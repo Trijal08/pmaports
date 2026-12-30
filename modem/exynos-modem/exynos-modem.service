@@ -1,7 +1,6 @@
 [Unit]
 Description=Exynos modem userspace services
-Requires=pixel-modem-stage.service
-After=pixel-modem-stage.service network.target
+After=network.target
 Before=ModemManager.service
 
 [Service]

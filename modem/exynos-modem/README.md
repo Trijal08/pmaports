@@ -8,9 +8,9 @@ carrying the Samsung SIT, GIPC, AIMS and KEPLER GNSS work. The aport pins a
 commit of that fork; changes belong there rather than in a patch next to this
 file.
 
-The package's systemd service waits for the Pixel 9a vendor mounts supplied
-by `device-google-tegu` and for `/dev/umts_boot0`, then starts the combined
-boot, RFS, and OEM/GEMS daemon before ModemManager.
+The kernel driver boots the modem with the firmware of the
+`firmware-google-*-modem` packages. The package's systemd service then starts
+the RFS and OEM/GEMS daemon before ModemManager.
 
 Build it from a pmaports checkout with:
 
