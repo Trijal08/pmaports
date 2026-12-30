@@ -1,0 +1,7 @@
+[Unit]
+Description=See that the modem of the Pixel 8 stays up with its saved settings
+# Started by 99-google-shiba-modem.rules when the modem is online
+ConditionPathExists=/var/lib/pixel8/modem-trial
+
+[Service]
+ExecStart=/usr/libexec/pixel8-modem-check

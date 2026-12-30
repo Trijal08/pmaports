@@ -1,0 +1,21 @@
+#!/sbin/openrc-run
+description="Keep the case of the phone comfortable"
+supervisor=supervise-daemon
+command=/usr/libexec/pixel8-thermal
+# Started again whenever it ends, so it has to wait for what is missing
+command_args="--wait"
+output_logger="logger -t pixel8-thermal"
+error_logger="logger -t pixel8-thermal"
+respawn_delay=5
+respawn_max=20
+respawn_period=600
+
+depend() {
+	need localmount
+	after modules
+}
+
+# The supervisor does not run this when it gives up after too many restarts
+stop_post() {
+	/usr/libexec/pixel8-charge-slow
+}

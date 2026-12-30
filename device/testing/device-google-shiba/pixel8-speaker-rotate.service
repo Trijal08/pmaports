@@ -1,0 +1,14 @@
+[Unit]
+Description=Left and right of the Pixel 8 speakers as the phone is held
+After=wireplumber.service
+PartOf=wireplumber.service
+ConditionUser=!@system
+
+[Service]
+ExecStart=/usr/libexec/pixel8-speaker-rotate
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=5
+
+[Install]
+WantedBy=wireplumber.service

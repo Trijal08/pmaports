@@ -1,0 +1,240 @@
+From: Arjun Talekar <arjun22talekar@gmail.com>
+Subject: [PATCH] Google: support the Pixel 8 (shiba)
+
+It has the same card as the Pixel 9. The gain of its amplifiers is not set
+here, as the speaker protection needs the calibration of the phone first.
+
+Also describe the sound card of the DisplayPort output.
+---
+diff --git a/ucm2/Google/caimito/caimito.conf b/ucm2/Google/caimito/caimito.conf
+index 83b9055..a30142e 100644
+--- a/ucm2/Google/caimito/caimito.conf
++++ b/ucm2/Google/caimito/caimito.conf
+@@ -7,26 +7,46 @@
+ # profile serves every model.
+ Syntax 4
+ 
+-# The Pixel 9a (tegu) has the same card with other amplifiers.
+-If.amplifiers {
++# The Pixel 8 (shiba) has the same card and amplifiers, but sets the amplifiers
++# up outside of UCM, see /Google/shiba/HiFi.conf.
++If.board {
+ 	Condition {
+-		Type ControlExists
+-		Control "name='DSP1 Preload Switch'"
++		Type String
++		String1 "${sys:firmware/devicetree/base/compatible}"
++		String2 "google,shiba"
+ 	}
+ 	True {
+ 		SectionUseCase."HiFi" {
+-			File "/Google/caimito/HiFi.conf"
++			File "/Google/shiba/HiFi.conf"
+ 			Comment "HiFi quality Music."
+ 		}
+ 
+ 		SectionUseCase."Voice Call" {
+-			File "/Google/caimito/VoiceCall.conf"
++			File "/Google/shiba/VoiceCall.conf"
+ 			Comment "Voice call"
+ 		}
+ 	}
+-	False.SectionUseCase."HiFi" {
+-		File "/Google/tegu/HiFi.conf"
+-		Comment "HiFi quality Music."
++	# The Pixel 9a (tegu) has the same card with other amplifiers.
++	False.If.amplifiers {
++		Condition {
++			Type ControlExists
++			Control "name='DSP1 Preload Switch'"
++		}
++		True {
++			SectionUseCase."HiFi" {
++				File "/Google/caimito/HiFi.conf"
++				Comment "HiFi quality Music."
++			}
++
++			SectionUseCase."Voice Call" {
++				File "/Google/caimito/VoiceCall.conf"
++				Comment "Voice call"
++			}
++		}
++		False.SectionUseCase."HiFi" {
++			File "/Google/tegu/HiFi.conf"
++			Comment "HiFi quality Music."
++		}
+ 	}
+ }
+ 
+diff --git a/ucm2/Google/displayport/HiFi.conf b/ucm2/Google/displayport/HiFi.conf
+new file mode 100644
+index 0000000..689b3fb
+--- /dev/null
++++ b/ucm2/Google/displayport/HiFi.conf
+@@ -0,0 +1,16 @@
++SectionVerb {
++	Value {
++		TQ "HiFi"
++	}
++}
++
++SectionDevice."HDMI" {
++	Comment "Display"
++
++	Value {
++		PlaybackPriority 300
++		PlaybackPCM "hw:${CardId},0"
++		PlaybackChannels 2
++		JackControl "HDMI/DP,pcm=0 Jack"
++	}
++}
+diff --git a/ucm2/Google/shiba/HiFi.conf b/ucm2/Google/shiba/HiFi.conf
+new file mode 100644
+index 0000000..b4ade6c
+--- /dev/null
++++ b/ucm2/Google/shiba/HiFi.conf
+@@ -0,0 +1,42 @@
++# The Pixel 8: stereo speakers and the built-in microphones, behind the AOC.
++#
++# Nothing here touches the gain or the source of the CS35L41 amplifiers. Their
++# protection firmware needs the factory calibration of the phone, which UCM can
++# not load. pixel8-speaker-setup from device-google-shiba loads both and only
++# then raises the gain. Without it the speakers stay quiet.
++
++SectionVerb {
++	# A stored state can bring this back at boot
++	EnableSequence [
++		cset "name='Call Downlink Switch' 0"
++	]
++
++	Value {
++		TQ "HiFi"
++	}
++}
++
++SectionDevice."Speaker" {
++	Comment "On-board stereo speakers"
++
++	Value {
++		PlaybackPriority 100
++		PlaybackPCM "hw:${CardId},0"
++		PlaybackChannels 2
++	}
++}
++
++SectionDevice."Mic" {
++	Comment "Built-in microphones"
++
++	# A call that ended muted leaves this off
++	EnableSequence [
++		cset "name='Mic Capture Switch' 1"
++	]
++
++	Value {
++		CapturePriority 100
++		CapturePCM "hw:${CardId},1"
++		CaptureChannels 2
++	}
++}
+diff --git a/ucm2/Google/shiba/VoiceCall.conf b/ucm2/Google/shiba/VoiceCall.conf
+new file mode 100644
+index 0000000..83846e2
+--- /dev/null
++++ b/ucm2/Google/shiba/VoiceCall.conf
+@@ -0,0 +1,82 @@
++# Voice call on the Pixel 8. As on the Pixel 9 the sound goes from the modem to
++# the AOC and back, so the PCMs below carry none of it, see
++# /Google/caimito/VoiceCall.conf. The amplifiers are set up outside of UCM, see
++# HiFi.conf.
++
++SectionVerb {
++	EnableSequence [
++		# Start quietly, the devices below set the level
++		cset "name='R Digital PCM Volume' 0"
++		cset "name='Digital PCM Volume' 641"
++		cset "name='Call Downlink Switch' 1"
++	]
++
++	DisableSequence [
++		cset "name='Call Downlink Switch' 0"
++		cset "name='Digital PCM Volume' 817"
++		cset "name='R Digital PCM Volume' 817"
++	]
++
++	Value {
++		TQ "Voice"
++	}
++}
++
++# The top speaker alone, at most 14 dB below unity. That is also the limit of
++# 'Earpiece Playback Volume' in the driver.
++SectionDevice."Earpiece" {
++	Comment "Earpiece (top speaker, near-field)"
++
++	ConflictingDevice [
++		"Speaker"
++	]
++
++	EnableSequence [
++		cset "name='R Digital PCM Volume' 0"
++		cset "name='Digital PCM Volume' 705"
++	]
++
++	Value {
++		PlaybackPriority 200
++		PlaybackPCM "hw:${CardId},0"
++		PlaybackChannels 2
++		PlaybackVolume "Earpiece"
++	}
++}
++
++SectionDevice."Speaker" {
++	Comment "On-board stereo speakers"
++
++	ConflictingDevice [
++		"Earpiece"
++	]
++
++	EnableSequence [
++		cset "name='Digital PCM Volume' 817"
++		cset "name='R Digital PCM Volume' 817"
++	]
++
++	Value {
++		PlaybackPriority 100
++		PlaybackPCM "hw:${CardId},0"
++		PlaybackChannels 2
++		PlaybackVolume "Speaker"
++	}
++}
++
++SectionDevice."Mic" {
++	Comment "Built-in microphones"
++
++	EnableSequence [
++		cset "name='Mic Capture Switch' 1"
++	]
++
++	# With these the mute button of the dialer reaches the microphones
++	Value {
++		CapturePriority 100
++		CapturePCM "hw:${CardId},1"
++		CaptureChannels 2
++		CaptureVolume "Mic"
++		CaptureSwitch "Mic"
++	}
++}
+diff --git a/ucm2/conf.d/simple-card/DisplayPort.conf b/ucm2/conf.d/simple-card/DisplayPort.conf
+new file mode 100644
+index 0000000..c3aeb8a
+--- /dev/null
++++ b/ucm2/conf.d/simple-card/DisplayPort.conf
+@@ -0,0 +1,8 @@
++Syntax 6
++
++Comment "Display on the USB-C port"
++
++SectionUseCase."HiFi" {
++	File "/Google/displayport/HiFi.conf"
++	Comment "Sound of the display"
++}

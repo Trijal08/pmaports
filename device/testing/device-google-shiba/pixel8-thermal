@@ -1,0 +1,339 @@
+#!/usr/bin/python3
+"""Keep the case of the phone comfortable, with the limits of Android.
+
+Android works out the temperature of the case from the sensors on the board and
+the battery, and slows the processor and the graphics down step by step above
+39 °C. This does the same with the same numbers (thermal_info_config.json of the
+Pixel 8). The kernel has its own, higher limits, which stay in force.
+
+It also lowers the charge current above 38 °C and stops charging at 47 °C, or if
+the USB socket gets hot. The kernel looks after the battery temperature itself.
+Nothing here runs while the phone sleeps: the last limits stay, but nobody looks
+at the case and the socket then.
+
+--show prints what this would do and changes nothing, so it can run next to the service.
+"""
+import glob, os, signal, subprocess, sys, time
+
+ZONES = ('north', 'camera', 'soc-board', 'charging', 'display', 'battery', 'neutral', 'skin', 'usb-pwr')
+PARTS = ('small cores', 'middle cores', 'big core', 'graphics', 'charge limit')
+# Nine spots of the case: weight of each zone above, and an offset in °C. The hottest counts.
+SPOTS = (((.06, .15, .30, .09, 0, .36, 0, 0, 0), -0.25),
+         ((.13, .24, .19, .06, .30, .03, .07, 0, .01), -2.14),
+         ((.03, .01, 0, .01, .07, .34, .01, .41, .05), 1.88),
+         ((.27, .10, .09, .25, .01, .17, .03, .01, .02), 0.74),
+         ((0, 0, .07, 0, .18, .21, .12, .03, .24), 3.45),
+         ((.10, .64, .16, 0, 0, 0, 0, 0, 0), 2.18),
+         ((.02, .08, .32, .28, 0, .12, .06, 0, 0), 1.82),
+         ((0, .15, 0, 0, .06, .07, .14, .35, .11), 3.11),
+         ((0, 0, 0, 0, .29, .21, .25, .02, .07), 4.68))
+# From this temperature on, each may go down this many speed steps:
+#         °C   small  middle  big  graphics
+LIMITS = ((39.0, (2, 6, 8, 0)), (41.0, (6, 9, 12, 0)), (43.0, (8, 11, 13, 0)),
+          (45.0, (8, 11, 13, 8)), (46.5, (8, 11, 13, 9)), (52.0, (9, 14, 14, 11)))
+STEP = (1, 2, 2, 1)     # how many steps down at once; always one up
+COOLER = 1.9            # speed up again this far below a limit
+AT_ONCE = 52.0          # no steps from here on
+CASE_OFF, BATTERY_OFF = 55.0, 60.0
+PATIENCE = 120          # seconds to wait for the sensors
+LOOK_AGAIN = 60         # seconds until the next look for a part that was missing
+TRIES = 5               # a sensor can be busy for a moment, like right after sleep
+
+# The same for charging, with sums of its own (VIRTUAL-SKIN-CHARGE)
+CHARGE_SPOTS = (((.28, .14, .17, .13, .02, .19, 0, 0, 0), 1.28),
+                ((.07, .05, .18, .19, .43, 0, .10, 0, 0), -3.32),
+                ((0, 0, 0, .21, .17, .20, .07, .04, .18), 2.96),
+                ((.06, .06, .05, 0, .17, .13, 0, .40, .09), 1.01),
+                ((.06, .14, .01, .16, .09, .31, .01, .13, .02), 1.75),
+                ((0, .14, .31, .11, .06, .13, .16, 0, 0), 1.50),
+                ((.01, .02, .33, .09, .62, 0, 0, 0, 0), -5.08))
+CHARGER = '/sys/class/power_supply/max77759-charger/charge_control_limit_max'
+# Steps of the main charger in µA (google,mdis-out0-limits), those above the limit of the battery are left out
+CURRENTS = range(3860000, 499999, -140000)
+CHARGE_LESS, CHARGE_STOP, CHARGE_OFF = 38.0, 45.0, 47.0     # °C: down to the lowest current, down to 0, 0 at once
+# The socket (VIRTUAL-USB-THROTTLING): this hot, and this much warmer than the zones neutral and skin
+SOCKET_HOT, OVER_NEUTRAL, OVER_SKIN = 46.0, 10.0, 5.0
+SOCKET_COOL = 42.0      # charge again below this
+SOCKET_INPUT = 100000   # µA through a hot socket, the least the charger can do. The battery gives the rest
+NO_LIMIT = 10000000     # the kernel does not go above what the cable allows
+
+
+def case_temperature(t, all_spots=SPOTS):
+    """From the zones, None for one that is missing: the others count more then. None with less than half of them."""
+    spots = []
+    for ws, off in all_spots:
+        have = sum(w for w, x in zip(ws, t) if x is not None)
+        if have * 2 >= sum(ws):
+            spots.append(sum(w * x for w, x in zip(ws, t) if x is not None) * sum(ws) / have + off)
+    return max(spots) if spots and sum(x is not None for x in t) * 2 > len(t) else None
+
+
+def next_steps(now, temp):
+    """The speed steps to take off next, from those taken off now."""
+    hot = [m for limit, m in LIMITS if temp >= limit]
+    warm = [m for limit, m in LIMITS if temp >= limit - COOLER]
+    most = hot[-1] if hot else (0, 0, 0, 0)
+    keep = warm[-1] if warm else (0, 0, 0, 0)
+    if temp >= AT_ONCE:
+        return most
+    out = []
+    for n, m, k, s in zip(now, most, keep, STEP):
+        out.append(min(m, n + s) if n < m else n - 1 if n > k else n)
+    return tuple(out)
+
+
+def next_charge(now, temp, last):
+    """The step of the charge current to take next. The last one is no charging, the one before the lowest current."""
+    def most(t):
+        return last if t >= CHARGE_STOP else last - 1 if t >= CHARGE_LESS else 0
+    if temp is None:
+        return max(now, last - 1)
+    if temp >= CHARGE_OFF:
+        return last
+    if now < most(temp):
+        return now + 1
+    return now - 1 if now > most(temp + COOLER) else now
+
+
+def socket_hot(was, t):
+    """Whether the USB socket is too hot, like with a dirty or wet plug. A zone to compare with that is missing counts as cool.
+
+    was is None at the start: then it may have been too hot before, so the lower limit counts."""
+    socket, neutral, skin = (t[ZONES.index(n)] for n in ('usb-pwr', 'neutral', 'skin'))
+    if socket is None:
+        return was
+    if was:
+        return socket >= SOCKET_COOL
+    over = [socket - x if x is not None else 99 for x in (neutral, skin)]
+    # Google allows a little more over the skin zone while the radio sends, which is not known here
+    return socket >= (SOCKET_COOL if was is None else SOCKET_HOT) and min(over) >= 0 and (over[0] >= OVER_NEUTRAL or over[1] >= OVER_SKIN)
+
+
+def read(path):
+    with open(path) as f:
+        return f.read().strip()
+
+
+class Speed:
+    """The highest allowed speed of one processor cluster or the graphics."""
+    only_show = False
+
+    def __init__(self, path, steps):
+        self.path = path
+        self.steps = sorted(steps, reverse=True)
+        self.taken = None       # unknown: a run that was killed may have left a limit
+        self.told = False
+
+    def take(self, n):
+        n = min(n, len(self.steps) - 1)
+        if self.only_show:
+            self.taken = n
+        elif n != self.taken:
+            try:
+                with open(self.path, 'w') as f:
+                    f.write(str(self.steps[n]))
+                self.taken = n
+            except OSError as e:    # tried again in the next round
+                if not self.told:
+                    print(self.path, e, flush=True)
+                self.told = True
+
+
+class Charger(Speed):
+    """The charge current. A charger driver that starts again forgets the limit, and others can change it, so look each time."""
+    def take(self, n):
+        try:
+            if int(read(self.path)) != self.steps[n]:
+                self.taken = None
+        except (OSError, ValueError):
+            self.taken = None
+        super().take(n)
+
+    def limit_input(self, hot):
+        """Less current through a hot socket, the same way. An old kernel cannot do this."""
+        if self.only_show:
+            return
+        path = os.path.join(os.path.dirname(self.path), 'input_current_limit')
+        try:
+            now = int(read(path))
+            if hot != (now <= SOCKET_INPUT):
+                with open(path, 'w') as f:
+                    f.write(str(SOCKET_INPUT if hot else NO_LIMIT))
+        except (OSError, ValueError):
+            pass
+
+
+def find_speed(path, limit, choices):
+    """None if there is no such thing, like the graphics without their firmware."""
+    for d in glob.glob(path):
+        try:
+            steps = [int(x) for x in read(d + choices).split()]
+            if steps:
+                return Speed(d + limit, steps)
+        except (OSError, ValueError):
+            pass
+
+
+def find_charger():
+    """The charge current, None with a kernel that cannot limit it."""
+    for path in glob.glob(CHARGER):
+        try:
+            most = int(read(path))
+            if most > 0:        # or the driver is not ready yet
+                return Charger(path[:-len('_max')], [most, 0] + [x for x in CURRENTS if x < most])
+        except (OSError, ValueError):
+            pass
+
+
+def find_speeds(have=(None,) * 4):
+    cpu = '/sys/devices/system/cpu/cpu{}/cpufreq/', 'scaling_max_freq', 'scaling_available_frequencies'
+    parts = [(cpu[0].format(n), *cpu[1:]) for n in (0, 4, 8)]
+    parts.append(('/sys/class/devfreq/*.gpu/', 'max_freq', 'available_frequencies'))
+    return [old or find_speed(*part) for old, part in zip(have, parts)]
+
+
+def find_zones():
+    have = {}
+    for z in glob.glob('/sys/class/thermal/thermal_zone*'):
+        try:
+            have[read(z + '/type')] = z + '/temp'
+        except OSError:
+            pass
+    return [have.get('max170xx_battery' if n == 'battery' else n + '-thermal') for n in ZONES]
+
+
+class Zones:
+    """The temperatures. The last one counts while a sensor is busy, and None after a few tries."""
+    def __init__(self):
+        self.paths = find_zones()
+        self.last = [None] * len(ZONES)
+        self.failed = [0] * len(ZONES)
+
+    def read(self):
+        for i, path in enumerate(self.paths):
+            try:
+                self.last[i] = int(read(path)) / 1000 if path else None
+                self.failed[i] = 0
+            except (OSError, ValueError):
+                self.failed[i] += 1
+                if self.failed[i] > TRIES:
+                    self.last[i] = None
+        return self.last
+
+    def busy(self):
+        return any(0 < n <= TRIES for n in self.failed)
+
+    def missing(self):
+        return [n for n, x in zip(ZONES, self.last) if x is None]
+
+
+def turn_off():
+    first = ['systemctl', 'poweroff'] if os.path.isdir('/run/systemd/system') else ['openrc-shutdown', '-p', 'now']
+    for command in (first, ['poweroff'], ['shutdown', '-h', 'now']):
+        try:
+            if subprocess.run(command, timeout=30).returncode == 0:
+                return
+        except (OSError, subprocess.SubprocessError):
+            pass
+
+
+def main():
+    signal.signal(signal.SIGTERM, lambda *a: sys.exit(0))
+    show = Speed.only_show = '--show' in sys.argv
+    zones, speeds, charger = Zones(), find_speeds(), find_charger()
+    start = looked = time.monotonic()
+    too_hot, told, socket = 0, [], None
+    try:
+        while True:
+            t = zones.read()
+            temp, battery = case_temperature(t), t[ZONES.index('battery')]
+            now = time.monotonic()
+            late = now - start >= PATIENCE
+            if late and not any(zones.paths) and '--wait' not in sys.argv:
+                print('no temperature sensors, nothing to do', flush=True)
+                return
+            missing = zones.missing() + [n for n, s in zip(PARTS, speeds + [charger]) if not s]
+            if late and missing != told:
+                print('going on without:' if missing else 'all parts are there', *missing,
+                      *['(charging with at most 0.5 A)'] if charger and None in t else [], flush=True)
+                told = missing
+            if missing and now - looked >= (LOOK_AGAIN if late else 5):
+                looked = now
+                zones.paths, speeds, charger = find_zones(), find_speeds(speeds), charger or find_charger()
+            if temp is not None:
+                for s, n in zip(speeds, next_steps(tuple(s.taken or 0 if s else 0 for s in speeds), temp)):
+                    if s:
+                        s.take(n)
+            was, socket = socket, socket_hot(socket, t)
+            if bool(was) != bool(socket):
+                print('the USB socket is too hot, not charging' if socket else 'the USB socket is cool again', flush=True)
+            if charger:
+                charger.limit_input(bool(socket))
+                last = len(charger.steps) - 1
+                step = next_charge(last - 1 if charger.taken is None else charger.taken,
+                                   case_temperature(t, CHARGE_SPOTS), last)
+                # Not more than the lowest current while a sensor is missing
+                charger.take(last if socket else max(step, last - 1) if None in t else step)
+            if show:
+                print('case', temp, 'battery', battery, 'steps', *(s.taken if s else '-' for s in speeds + [charger]), flush=True)
+            hot = temp is not None and temp >= CASE_OFF or battery is not None and battery >= BATTERY_OFF
+            too_hot = too_hot + 1 if hot else 0
+            if too_hot >= 3 and too_hot % 15 == 3 and not show:      # and again if it did not work
+                print(f'too hot, turning off: case {temp} °C, battery {battery} °C', flush=True)
+                turn_off()
+            if zones.busy():
+                time.sleep(1)
+            elif hot or temp is not None and temp >= AT_ONCE:
+                time.sleep(2)
+            elif temp is None or temp > 37 or any(s and s.taken for s in speeds + [charger]):
+                time.sleep(7)
+            else:
+                time.sleep(10)
+    finally:
+        for s in speeds:
+            if s:
+                s.take(0)
+        if charger:         # nobody looks from now on
+            last = len(charger.steps) - 1
+            charger.take(max(charger.taken or 0, last - 1))
+            if not show:
+                print('not running any more, so', 'not charging' if charger.taken == last else 'charging with at most 0.5 A', flush=True)
+
+
+def self_test():
+    assert abs(case_temperature((30,) * 9) - (30 * .92 + 4.68)) < 5
+    now, seen = (0, 0, 0, 0), []
+    for t in (38.9, 39, 39, 39, 39, 39, 38, 37.2, 37, 37, 37, 37, 37, 37, 37, 37, 37):
+        now = next_steps(now, t)
+        seen.append(now)
+    assert seen[0] == (0, 0, 0, 0) and seen[1] == (1, 2, 2, 0) and seen[5] == (2, 6, 8, 0)
+    assert seen[7] == (2, 6, 8, 0) and seen[-1] == (0, 0, 0, 0)
+    assert next_steps((0, 0, 0, 0), 53) == (9, 14, 14, 11)
+    now = (0, 0, 0, 0)
+    for _ in range(40):
+        now = next_steps(now, 46.6)
+    assert now == (8, 11, 13, 9)
+    assert next_steps((9, 14, 14, 11), 45) == (8, 13, 13, 10)
+    full = (41, 43, 44, 40, 38, 36, 40, 39, 37)
+    hole = [None if n == 'neutral' else x for n, x in zip(ZONES, full)]
+    assert abs(case_temperature(full) - case_temperature(hole)) < 1
+    assert case_temperature([None] * 9) is None and case_temperature([40] * 4 + [None] * 5) is None
+    now, seen = 0, []
+    for t in [37.9] + [38] * 13 + [36.2, 36] + [45] * 3 + [43.2, 43, 47, 45.2, None] + [30] * 14:
+        now = next_charge(now, t, 13)
+        seen.append(now)
+    assert seen[:3] == [0, 1, 2] and seen[12:16] == [12, 12, 12, 11]
+    assert seen[16:24] == [12, 13, 13, 13, 12, 13, 13, 13] and seen[-1] == 0
+    assert next_charge(0, None, 13) == 12
+    # north, camera, soc-board, charging, display, battery, neutral, skin, usb-pwr. The first is from a phone while it charged
+    assert abs(case_temperature((35.4, 36.0, 38.5, 38.5, 35.5, 35.0, 36.6, 34.7, 35.1), CHARGE_SPOTS) - 35.3) < .1
+    for was, socket, neutral, skin, is_hot in ((0, 46, 36, 44, 1), (0, 46, 40, 41, 1), (0, 45.9, 30, 30, 0), (0, 50, 42, 46, 0),
+                                               (0, 46, 30, 47, 0), (0, 46, None, 44, 1), (1, 43, 42, 42, 1), (1, 41.9, 30, 30, 0),
+                                               (0, None, 30, 30, 0), (1, None, 30, 30, 1),
+                                               (None, 43, 33, 37, 1), (None, 43, 36, 41, 0), (None, 41, 20, 20, 0)):
+        assert bool(socket_hot(was, (30,) * 6 + (neutral, skin, socket))) == bool(is_hot), (was, socket, neutral, skin)
+    print('ok')
+
+
+if __name__ == '__main__':
+    self_test() if '--self-test' in sys.argv else main()

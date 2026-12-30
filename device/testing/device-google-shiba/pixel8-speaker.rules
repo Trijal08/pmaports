@@ -1,0 +1,6 @@
+# Load the calibration of the speakers and set their level, each time the sound
+# card appears. The rule of alsa-utils that brings back the stored state of the
+# mixer has to come before this one.
+ACTION=="add", SUBSYSTEM=="sound", KERNEL=="controlC*", ATTRS{id}=="aocaudio", TAG+="systemd", ENV{SYSTEMD_WANTS}+="pixel8-speaker.service"
+# OpenRC: the service does it at boot, this is for a card that comes after that
+ACTION=="add", SUBSYSTEM=="sound", KERNEL=="controlC*", ATTRS{id}=="aocaudio", TEST=="/run/openrc/started/pixel8-speaker", RUN+="/sbin/rc-service --nodeps pixel8-speaker restart"

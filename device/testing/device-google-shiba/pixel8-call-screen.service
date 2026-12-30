@@ -1,0 +1,18 @@
+[Unit]
+Description=Screen off at the ear during a call
+After=dbus.service
+# Not for ever, if there is a real error
+StartLimitIntervalSec=10min
+StartLimitBurst=20
+
+[Service]
+ExecStart=/usr/libexec/pixel8-call-screen
+Restart=on-failure
+RestartSec=2
+# PyGObject is missing
+RestartPreventExitStatus=78
+# never leave the screen and its touch off
+ExecStopPost=/bin/sh -c 'for f in /sys/class/input/input*/inhibited /sys/class/backlight/*.dsi.*/bl_power; do [ ! -e $f ] || echo 0 > $f; done'
+
+[Install]
+WantedBy=multi-user.target

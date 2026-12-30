@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Left and right as the phone is held
+Exec=/usr/libexec/pixel8-speaker-rotate --wait
+TryExec=/usr/libexec/pixel8-speaker-rotate
+NoDisplay=true

@@ -1,0 +1,190 @@
+#!/usr/bin/python3
+"""Left and right as the phone is held.
+
+The speakers are at the two ends of the phone. Upright, both play left and right
+together. Held sideways each plays its own side, and they trade places when the
+top end is to the right. The mixing is in wireplumber.conf.d/pixel8-speakers.conf.
+
+The motion sensor only runs while the speakers play, as it keeps the audio
+processor awake.
+
+  --wait   go on when the sound system ends or is not there yet, for desktops
+           where nothing starts this program again
+"""
+import fcntl, json, os, shutil, signal, subprocess, sys, threading, time
+
+NODE = 'pixel8_speakers'
+AGAIN, MOST = 5, 60     # seconds until the next try, and at most after several that ended at once
+# Left and right in the top speaker, left and right in the bottom one
+UPRIGHT = (0.5, 0.5, 0.5, 0.5)
+MIX = (('left-up', (0.0, 1.0, 1.0, 0.0)), ('right-up', (1.0, 0.0, 0.0, 1.0)), ('normal', UPRIGHT), ('bottom-up', UPRIGHT))
+GAINS = ('top:Gain 1', 'top:Gain 2', 'bottom:Gain 1', 'bottom:Gain 2')
+
+
+def mix_for(line):
+    """The gains for a line of monitor-sensor, None if it is about something else."""
+    return next((m for word, m in MIX if word in line), None)
+
+
+def objects(lines):
+    """The objects from pw-dump --monitor. It prints a list for each change."""
+    text = []
+    for line in lines:
+        text.append(line)
+        if line.rstrip() == ']':        # the ends of inner lists are indented
+            try:
+                yield from json.loads(''.join(text))
+            except ValueError:
+                pass
+            text = []
+
+
+def speakers(found, node):
+    """Follow the speakers: (their id, whether they play) from what they were and one more object."""
+    info = found.get('info')
+    if info is None:            # gone
+        return (None, False) if found.get('id') == node[0] else node
+    if (info.get('props') or {}).get('node.name') != NODE:
+        return node
+    return found['id'], info.get('state') == 'running'
+
+
+def by_line(*command):
+    """Each line at once, or a turn may wait in the buffer of the program."""
+    return ['stdbuf', '-oL', *command] if shutil.which('stdbuf') else list(command)
+
+
+def end(program):
+    """It may be stuck writing to us. Nobody reads any more, so close that first."""
+    program.stdout.close()
+    program.terminate()
+    try:
+        program.wait(2)
+    except subprocess.TimeoutExpired:
+        program.kill()
+        program.wait()
+
+
+class Turner:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.node = self.monitor = self.wanted = self.told = None
+
+    def send(self):
+        """Tell the speakers, if they do not know it yet."""
+        with self.lock:
+            if self.node is None or self.wanted in (None, self.told):
+                return
+            params = ' '.join(f'"{name}" {value}' for name, value in zip(GAINS, self.wanted))
+            r = subprocess.run(['pw-cli', 'set-param', str(self.node), 'Props', '{ params = [ ' + params + ' ] }'],
+                               stdout=subprocess.DEVNULL, timeout=10)
+            if r.returncode == 0:
+                self.told = self.wanted
+
+    def sensor(self, lines):
+        for line in lines:
+            self.wanted = mix_for(line) or self.wanted
+            try:
+                self.send()
+            except (OSError, subprocess.SubprocessError) as e:
+                print('cannot turn the speakers:', e, flush=True)
+
+    def play(self, on):
+        if on and not self.monitor:
+            self.monitor = subprocess.Popen(by_line('monitor-sensor', '--accel'), stdout=subprocess.PIPE, text=True)
+            threading.Thread(target=self.sensor, args=(self.monitor.stdout,), daemon=True).start()
+        elif not on and self.monitor:
+            self.monitor.terminate()    # its reader ends with it
+            try:
+                self.monitor.wait(2)
+            except subprocess.TimeoutExpired:
+                self.monitor.kill()
+                self.monitor.wait()
+            self.monitor = None
+
+    def follow(self, found):
+        node = speakers(found, (self.node, bool(self.monitor)))
+        if node[0] != self.node:
+            with self.lock:
+                self.node, self.told = node[0], None    # a new one starts upright
+        self.play(node[1])
+
+    def run(self, errors=None):
+        """Follow the sound system until it ends."""
+        dump = subprocess.Popen(by_line('pw-dump', '--monitor'), stdout=subprocess.PIPE, stderr=errors, text=True)
+        try:
+            for found in objects(dump.stdout):
+                self.follow(found)
+        finally:
+            self.play(False)
+            with self.lock:
+                self.node = self.told = None    # the next one has other numbers
+            end(dump)
+
+
+def only_one():
+    """End a run from an earlier login, the sensor belongs to the newest one. The file has to stay open."""
+    try:
+        f = open(os.path.join(os.environ['XDG_RUNTIME_DIR'], 'pixel8-speaker-rotate.lock'), 'a+')
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            f.seek(0)
+            old = f.read().strip()
+            if old.isdigit():
+                os.kill(int(old), signal.SIGTERM)       # it holds the lock, so the number is its own
+            fcntl.flock(f, fcntl.LOCK_EX)
+        f.truncate(0)
+        f.write(str(os.getpid()))
+        f.flush()
+        return f
+    except (KeyError, OSError):
+        return None
+
+
+def desktop_ended():
+    """Nobody stops this program at logout. The socket of the desktop is gone then, or the whole folder of the session."""
+    folder, name = os.environ.get('XDG_RUNTIME_DIR'), os.environ.get('WAYLAND_DISPLAY')
+    return bool(folder) and not os.path.isdir(folder) or bool(name) and not os.path.exists(os.path.join(folder or '', name))
+
+
+def main():
+    signal.signal(signal.SIGTERM, lambda *a: sys.exit(0))
+    for name in ('pw-dump', 'pw-cli', 'monitor-sensor'):
+        if not shutil.which(name):
+            print(f'{name} is missing, the speakers do not turn with the phone', flush=True)
+            return 0
+    turner = Turner()
+    if '--wait' not in sys.argv:
+        turner.run()
+        return 1                # systemd starts it again
+    lock = only_one()
+    errors, pause = None, AGAIN
+    while not desktop_ended():
+        start = time.monotonic()
+        turner.run(errors)
+        errors = subprocess.DEVNULL     # once is enough
+        # Without a socket to look at, like with X11, nothing tells that the user is gone
+        pause = AGAIN if time.monotonic() - start > MOST else pause
+        time.sleep(pause)
+        pause = min(pause * 2, MOST)
+    return 0
+
+
+def self_test():
+    assert mix_for('    Accelerometer orientation changed: left-up') == (0, 1, 1, 0)
+    assert mix_for('=== Has accelerometer (orientation: normal, tilt: vertical)') == UPRIGHT and mix_for('Waiting') is None
+    dump = ['[\n', '  {\n', '    "id": 40, "info": { "state": "idle", "props": { "node.name": "pixel8_speakers", "x": [\n', '    ] } }\n', '  }\n', ']\n',
+            '[ { "id": 41, "info": { "state": "running", "props": { "node.name": "other" } } }\n', ']\n',
+            '[ { "id": 40, "info": { "state": "running", "props": { "node.name": "pixel8_speakers" } } }\n', ']\n',
+            '[ { "id": 40, "info": null }\n', ']\n']
+    node, seen = (None, False), []
+    for o in objects(dump):
+        node = speakers(o, node)
+        seen.append(node)
+    assert seen == [(40, False), (40, False), (40, True), (None, False)]
+    print('ok')
+
+
+if __name__ == '__main__':
+    self_test() if '--self-test' in sys.argv else sys.exit(main())

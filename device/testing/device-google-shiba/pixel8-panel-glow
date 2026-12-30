@@ -1,0 +1,235 @@
+#!/usr/bin/python3
+"""Tell the light sensor how much of its light comes from the screen itself.
+
+The sensor sits below the screen. Like Android's sensor service this looks how
+bright the picture right above it is, works out the light that this sends into
+the sensor for the current brightness, and hands it to the kernel. The sensor
+firmware takes it away from what it measures. The formula is the one in the
+sensor settings of the phone, and the display chip does the looking.
+"""
+import glob, math, os, select, signal, sys, time
+
+# The second one is for a system that cannot be written, see firmware-setup
+SETTINGS = next((d for d in ('/lib/firmware/google/usf/shiba/', '/var/lib/pixel8/firmware/google/usf/shiba/') if os.path.isdir(d)),
+                '/lib/firmware/google/usf/shiba/')
+# There are two screens for this phone, and each lets another part of its light through
+SECTIONS = {'panel-google-shoreline': '+/dev/tmd3719/0/als', 'panel-google-bigsurf': '+/dev/tmd3719/0/panel-b/als'}
+PATIENCE = 120          # seconds to wait for all parts, the sensor comes long after the start
+SAME = 0.01             # smallest change worth telling,
+SHARE = 0.03            # and as a part of what was told
+PACE = .25, 1           # seconds between two looks while the picture changes, and at most with one that does not
+QUIET = 2, 30           # seconds to wait while no sensor needs this: at first, and at most if the kernel announces it
+
+
+def read(path):
+    with open(path) as f:
+        return f.read().strip()
+
+
+def settings(lines, section):
+    """The properties of one section of a registry file, the last one wins."""
+    out, inside = {}, False
+    for line in lines:
+        line = line.split('#')[0].strip()
+        if line.startswith('+'):
+            inside = line == section
+        elif inside and '=' in line:
+            k, v = line.split('=', 1)
+            out[k.strip()] = v.split()
+    return out
+
+
+class Formula:
+    """light = picture term(luma, level) * brightness term(level)"""
+    def __init__(self, s):
+        self.luma = self.terms(s, 'histo_luma_eq')
+        self.level = self.terms(s, 'histo_dbv_eq')
+        self.weights = [int(s['histo_weight_' + c][0]) for c in 'rgb']
+        l, t, r, b = (int(s['histo_roi_' + k][0]) for k in ('left', 'top', 'right', 'bottom'))
+        self.area = (l, t, r - l, b - t)
+        self.fallback = float(s['histo_fallback_luma'][0])
+
+    @staticmethod
+    def terms(s, name):
+        out = []
+        for i in range(16):
+            v = s.get(f'{name}{i}')
+            if v:
+                out.append((int(v[0]), int(v[1]), int(v[2]), [float(x) for x in v[3:]]))
+        return out
+
+    @staticmethod
+    def term(terms, level, x):
+        for first, last, kind, c in terms:
+            if first <= level <= last:
+                if kind == 1:
+                    return c[0] + c[1] * math.log(x + c[2])
+                return sum(k * x ** n for n, k in enumerate(c))
+        return 0.0
+
+    def light(self, luma, level):
+        return max(0.0, self.term(self.luma, level, luma) * self.term(self.level, level, level))
+
+
+def mean(bins):
+    n = sum(bins)
+    return sum(i * b for i, b in enumerate(bins)) / n if n else None
+
+
+class Picture:
+    def __init__(self, formula, path):
+        self.path = path
+        self.ask = 'post {} {} {} {} {} {} {}'.format(*formula.weights, *formula.area)
+        self.on = False
+
+    def luma(self):
+        bins = [int(x) for x in read(self.path).split()]
+        if not bins or not sum(bins):
+            self.start()        # forgotten when the screen was off
+            return None
+        return mean(bins)
+
+    def start(self):
+        try:
+            with open(self.path, 'w') as f:
+                f.write(self.ask)
+            self.on = True
+        except OSError:
+            pass                # the screen is off
+
+    def stop(self):
+        if self.on:
+            try:
+                with open(self.path, 'w') as f:
+                    f.write('off')
+            except OSError:
+                pass
+            self.on = False
+
+
+def find():
+    """Where the kernel wants the light, the screen, its histogram and the formula, or what is missing."""
+    def named(d, name):
+        try:
+            return read(d + '/name') == name
+        except OSError:
+            return False
+    sensor = next((d for d in glob.glob('/sys/bus/iio/devices/iio:device*') if named(d, 'usf_als')), None)
+    if not sensor:
+        return 'the light sensor usf_als'
+    out = os.path.realpath(sensor + '/..') + '/panel_glow'
+    if not os.path.exists(out):
+        return 'panel_glow of the sensor driver'
+    drivers = {p: os.path.basename(os.path.realpath(p + '/device/driver')) for p in glob.glob('/sys/class/backlight/*')}
+    panel = next((p for p, driver in drivers.items() if driver in SECTIONS), None)
+    if not panel:
+        return 'a screen this knows'
+    histogram = sorted(glob.glob('/sys/kernel/debug/dri/*/crtc-*/histogram'))
+    if not histogram:
+        return 'the histogram of the display driver in debugfs'
+    name = SETTINGS + os.environ.get('PIXEL8_ALS', 'shiba_dvt') + '.reg'
+    try:
+        with open(name) as f:
+            formula = Formula(settings(f, SECTIONS[drivers[panel]]))
+    except (OSError, KeyError, ValueError, IndexError):
+        return f'the formula for this screen in {name}'
+    return out, panel, histogram[0], formula
+
+
+class Need:
+    """Whether a sensor needs the light. A kernel that announces it wakes up whoever polls the file."""
+    def __init__(self, path):
+        self.file = os.open(path, os.O_RDONLY)
+        self.events = select.poll()
+        self.events.register(self.file, select.POLLPRI)
+        self.announced = False      # not known yet
+        self.pause = QUIET[0]
+
+    def read(self):
+        return os.pread(self.file, 16, 0).strip() == b'1'
+
+    def sleep(self, seconds):
+        """Until the kernel announces something. Returns whether it did."""
+        return bool(self.events.poll(seconds * 1000))
+
+    def wait(self):
+        """Until a sensor may need it."""
+        event = self.sleep(self.pause)
+        if event:
+            self.announced = True
+        elif self.read():           # only found by looking
+            self.announced = False
+        # Only wait longer for a kernel that has shown that it does. The light has to be known soon after a sensor starts
+        self.pause = min(self.pause * 2, QUIET[1]) if self.announced else QUIET[0]
+
+
+def wait_for_parts(patience):
+    """None if something does not come in time. It says so once, starting again would not help."""
+    waited = 0
+    while True:
+        parts = find()
+        if not isinstance(parts, str):
+            return parts
+        if waited == patience:
+            print(f'{parts} is missing, automatic brightness will see the light of the screen', flush=True)
+            if '--wait' not in sys.argv:
+                return None
+        time.sleep(5 if waited < patience else 60)
+        waited = min(waited + 5, patience + 5)
+
+
+def main():
+    signal.signal(signal.SIGTERM, lambda *a: sys.exit(0))
+    parts = wait_for_parts(PATIENCE)
+    if not parts:
+        return
+    out, panel, histogram, formula = parts
+    picture, told, show, always = Picture(formula, histogram), -1.0, '--show' in sys.argv, '--always' in sys.argv
+    need, before, pause = Need(out), None, PACE[0]
+    try:
+        while True:
+            # actual_brightness is the level that was set, also while the light is off
+            level = 0 if read(panel + '/bl_power') != '0' else int(read(panel + '/actual_brightness'))
+            if not (always or need.read()):
+                picture.stop()
+                need.wait()
+                continue
+            if not level:
+                picture.stop()
+                time.sleep(2)           # nobody announces that the light is back
+                continue
+            luma = picture.luma()
+            if luma is None:
+                time.sleep(.1)
+                luma = picture.luma()
+            if luma is None:
+                luma = formula.fallback
+            light = formula.light(luma, level)
+            if abs(light - told) > max(SAME, told * SHARE):
+                with open(out, 'w') as f:
+                    f.write(f'{round(light * 1000)} {round(luma * 1000)}')
+                told = light
+            if show:
+                print(f'level {level} picture {luma:.1f} light {light:.2f}', flush=True)
+            pause = min(pause * 2, PACE[1]) if (luma, level) == before else PACE[0]
+            before = luma, level
+            time.sleep(pause)
+    finally:
+        picture.stop()
+
+
+def self_test():
+    section = SECTIONS['panel-google-shoreline']
+    text = ['+/x', 'histo_weight_r=1', section, 'histo_luma_eq0=0 208 0 0e0', 'histo_luma_eq1=209 4096 0 0e0 7.87649495E-04 9.91676468E-06 9.30633047E-09',
+            'histo_dbv_eq0=0 208 0 0e0', 'histo_dbv_eq1=209 1115 0 1.15276982E+00 -7.71696917E-04 3.50379344E-06 -8.42689794E-10',
+            'histo_dbv_eq2=1116 3514 0 -1.03807638E+00 7.40530243E-03 # x', 'histo_weight_r=146', 'histo_weight_g=806', 'histo_weight_b=72',
+            'histo_roi_left=260', 'histo_roi_top=260', 'histo_roi_right=400', 'histo_roi_bottom=400', 'histo_fallback_luma=128.0', '+/y', 'histo_weight_r=9']
+    f = Formula(settings(text, section))
+    assert f.area == (260, 260, 140, 140) and f.weights == [146, 806, 72]
+    assert f.light(255, 100) == 0 and abs(f.light(255, 3514) - 24.98) < 0.1 and f.light(0, 3000) == 0
+    assert mean([0, 0, 4]) == 2 and mean([0, 0]) is None
+    print('ok')
+
+
+if __name__ == '__main__':
+    self_test() if '--self-test' in sys.argv else main()

@@ -1,0 +1,14 @@
+[Unit]
+Description=Take the light of the screen out of the light sensor of the Pixel 8
+# Started by 99-google-shiba-sensors.rules when the sensor is there. It waits by
+# itself for what comes late, the limit is for real errors
+StartLimitIntervalSec=10min
+StartLimitBurst=20
+
+[Service]
+ExecStart=/usr/libexec/pixel8-panel-glow
+Restart=on-failure
+RestartSec=5
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes

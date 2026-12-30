@@ -1,0 +1,6 @@
+#!/bin/sh
+
+rc-update -q add pixel8-panel-glow default
+rc-update -q add pixel8-speaker default
+rc-update -q add pixel8-thermal default
+exit 0

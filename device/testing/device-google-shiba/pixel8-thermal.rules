@@ -1,0 +1,1 @@
+ACTION=="add", SUBSYSTEM=="thermal", KERNEL=="thermal_zone*", ATTR{type}=="skin-thermal", TAG+="systemd", ENV{SYSTEMD_WANTS}+="pixel8-thermal.service"

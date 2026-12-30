@@ -1,0 +1,38 @@
+From: Arjun Talekar <arjun22talekar@gmail.com>
+Subject: [PATCH] Ignore sound cards that can not do calls
+
+The daemon stopped with an assertion if there was a second card without "hdmi"
+in its name, such as the DisplayPort output of the Pixel phones or a Bluetooth
+headset. If there is more than one, take the card with a profile for calls.
+---
+--- a/pinephone-callaudiod
++++ b/pinephone-callaudiod
+@@ -68,7 +68,7 @@
+ 
+ class PulseAudioState:
+ 	def __init__(self):
+-		main_card_name = None
++		main_card_names = []
+ 		hdmi_card_name = None
+ 
+ 		for card_name in Pactl.list_cards():
+@@ -76,10 +76,16 @@
+ 				assert hdmi_card_name is None
+ 				hdmi_card_name = card_name
+ 			else:
+-				assert main_card_name is None
+-				main_card_name = card_name
++				main_card_names.append(card_name)
+ 
+-		assert main_card_name is not None
++		if len(main_card_names) > 1:
++			main_card_names = [
++				name for name in main_card_names
++				if any(p.startswith('Voice Call') for p in Pactl.list_available_profiles(name))
++			]
++
++		assert len(main_card_names) == 1
++		main_card_name = main_card_names[0]
+ 
+ 		self.__main_card_name = main_card_name
+ 		self.__hdmi_card_name = hdmi_card_name

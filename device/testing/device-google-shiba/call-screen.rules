@@ -1,0 +1,2 @@
+# The sensor at the ear belongs to pixel8-call-screen
+SUBSYSTEM=="iio", ATTR{name}=="usf_prox", ENV{IIO_SENSOR_PROXY_TYPE}="", ENV{SYSTEMD_WANTS}=""

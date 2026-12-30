@@ -1,0 +1,6 @@
+#!/bin/sh
+# Power Saver or Performance may be on. tuned cannot take their limits back once the files are gone.
+for p in powersave throughput-performance; do
+	/etc/tuned/profiles/$p/script.sh stop
+done
+exit 0

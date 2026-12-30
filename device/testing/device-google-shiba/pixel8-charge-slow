@@ -1,0 +1,6 @@
+#!/bin/sh
+# Runs when pixel8-thermal ends in any way, also after a kill: nobody looks at the case then, so charge with 0.5 A at most.
+# A lower limit stays, as something was hot.
+f=/sys/class/power_supply/max77759-charger/charge_control_limit
+[ -w "$f" ] && now=$(cat "$f") && [ "$now" -gt 500000 ] && echo 500000 > "$f"
+exit 0
