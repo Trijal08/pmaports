@@ -2,8 +2,9 @@
 # Contributor: Clayton Craft <clayton@craftyguy.net>
 # Maintainer: Clayton Craft <clayton@craftyguy.net>
 pkgname=vvmd
-pkgver=1.1
-pkgrel=39
+_pkgver=1.1
+pkgver=9999$_pkgver
+pkgrel=0
 pkgdesc="lower level daemon that retrieves Visual Voicemail"
 url="https://gitlab.com/kop316/vvmd"
 arch="all"
@@ -20,12 +21,13 @@ makedepends="
 	modemmanager-dev
 	"
 subpackages="$pkgname-systemd $pkgname-openrc"
-source="https://gitlab.com/kop316/vvmd/-/archive/$pkgver/vvmd-$pkgver.tar.gz
+source="https://gitlab.com/kop316/vvmd/-/archive/$_pkgver/vvmd-$_pkgver.tar.gz
 	vvmd.desktop
 	systemd-unit.patch
 	vvmd.initd
 	omtp-activation.patch
 	"
+builddir="$srcdir/$pkgname-$_pkgver"
 
 case "$CARCH" in
 x86)
