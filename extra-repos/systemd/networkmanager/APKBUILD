@@ -4,7 +4,7 @@ maintainer="Achill Gilgenast <achill@achill.org>"
 pkgname=networkmanager
 _pkgver=1.58.0
 pkgver=9999$_pkgver
-pkgrel=2
+pkgrel=3
 pkgdesc="Network Management daemon"
 url="https://wiki.gnome.org/Projects/NetworkManager"
 # armhf: pmb#2618
@@ -221,6 +221,12 @@ tui() {
 	depends="$pkgname=$pkgver-r$pkgrel"
 
 	amove usr/bin/nmtui*
+}
+
+systemd() {
+	default_systemd
+	# nm-initrd-generator.sh is a bash script
+	depends="$depends bash"
 }
 
 initrd_generator() {
