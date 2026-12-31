@@ -125,8 +125,8 @@ datatype = "boolean"
 default_value = false
 
 [variable.metadata.initfs_compression]
-description = "Format and compression level to use when compressing the initramfs. The format for this is: FORMAT:LEVEL, for example zstd:fast. Supported formats are zstd, lz4, lzma, gzip, none. Supported compression levels are: default, fast, best. This option does not impact the initramfs-extra archive, it is generated without any compression"
-default_value = "zstd"
+description = "Format and compression level to use when compressing the initramfs. The format for this is: FORMAT:LEVEL, for example zstd:fast. Supported formats are zstd, lz4, lzma, gzip, none. Supported compression levels are: default, fast, best. This option does not impact a separate initramfs-extra archive, as it is always compressed with gzip if split."
+default_value = "zstd:default"
 
 [variable.metadata.create_initfs_extra]
 description = "Instructs mkinitfs to generate an initramfs archive, and an initramfs-extra archive. The initramfs is a minimal archive designed for devices with small boot partitions."
