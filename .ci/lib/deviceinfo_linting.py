@@ -17,13 +17,15 @@ if __name__ == "__main__":
     if "deviceinfo_schema.toml" in common.get_changed_files():
         print("deviceinfo_schema.toml changed -> checking all deviceinfo files")
         pmaports_dir = common.get_pmaports_dir()
-        deviceinfo_files = set(glob.glob(pmaports_dir + "/device/*/*/deviceinfo"))
+        deviceinfo_files = set(glob.glob(pmaports_dir + "/device/[!archived]*/*/deviceinfo"))
     else:
         # only lint deviceinfo files in the devices repo
         deviceinfo_files = {
             file
             for file in common.get_changed_files()
-            if os.path.basename(file) == "deviceinfo" and file.startswith("device/")
+            if os.path.basename(file) == "deviceinfo"
+            and file.startswith("device/")
+            and not file.startswith("device/archived/")
         }
 
     try:
