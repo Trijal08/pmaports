@@ -7280,7 +7280,8 @@ CONFIG_HID_SENSOR_CUSTOM_INTEL_HINGE=m
 # CONFIG_SRF08 is not set
 # CONFIG_VCNL3020 is not set
 # CONFIG_VL53L0X_I2C is not set
-# CONFIG_VL53L1X_I2C is not set
+CONFIG_VL53L1X_I2C=m
+CONFIG_VL53L8CX=m
 # CONFIG_AW96103 is not set
 # end of Proximity and distance sensors
 
