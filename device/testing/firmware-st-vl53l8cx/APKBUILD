@@ -1,0 +1,32 @@
+maintainer="Trijal Saha <trijalsaha2012@gmail.com>"
+pkgname=firmware-st-vl53l8cx
+pkgver=2.1.0
+pkgrel=0
+pkgdesc="Firmware of the ST VL53L8CX laser ranging sensor"
+url="https://github.com/stm32duino/VL53L8CX"
+arch="noarch"
+license="BSD-3-Clause"
+options="!check"
+makedepends="python3"
+
+# Source
+_commit="a93a9d6796f2a74835a4088f225daec343153c62"
+source="
+	$pkgname-$_commit.tar.gz::https://github.com/stm32duino/VL53L8CX/archive/$_commit.tar.gz
+	mkfw.py
+"
+builddir="$srcdir/VL53L8CX-$_commit"
+
+build() {
+	python3 "$srcdir"/mkfw.py src/vl53l8cx_buffers.h vl53l8cx.bin
+}
+
+package() {
+	install -Dm644 vl53l8cx.bin "$pkgdir"/usr/lib/firmware/st/vl53l8cx.bin
+	install -Dm644 LICENSE "$pkgdir"/usr/share/licenses/$pkgname/LICENSE
+}
+
+sha512sums="
+2992ace7f2f2fb6130c267d72be7880d6e9faa35cd237468a437aef7553f86a29fbb8486bcc78a45073e82cfd7c2a6ebeccfacddd798d93d00a34dad7a196672  firmware-st-vl53l8cx-a93a9d6796f2a74835a4088f225daec343153c62.tar.gz
+16efc29e66bf550fb7ca296203d1eb2aeeb99cef0357a07d2de4fbf44c70f48820913b4d2c6c513c9414ef25c3d4e51d8fc79824601397b47ee3a8f5b1af6bed  mkfw.py
+"

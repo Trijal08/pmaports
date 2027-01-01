@@ -2,7 +2,7 @@ maintainer="Trijal Saha <trijalsaha2012@gmail.com>"
 pkgname=device-google-komodo
 pkgdesc="Google Pixel 9 Pro XL"
 pkgver=1
-pkgrel=18
+pkgrel=19
 url="https://postmarketos.org"
 license="MIT"
 arch="aarch64"
@@ -35,6 +35,7 @@ depends="
 	firmware-google-komodo-mfc
 	firmware-google-komodo-tpu
 	firmware-google-komodo-dsp
+	firmware-st-vl53l8cx
 	linux-firmware-arm
 	linux-firmware-cirrus
 	mesa-vulkan-panfrost
