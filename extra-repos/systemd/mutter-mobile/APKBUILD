@@ -5,7 +5,7 @@ maintainer="Stefan Hansson <newbyte@postmarketos.org>"
 pkgname=mutter-mobile
 _pkgver=48.0
 pkgver=9999$_pkgver
-pkgrel=4
+pkgrel=6
 pkgdesc="clutter-based window manager and compositor"
 url="https://wiki.gnome.org/Projects/Mutter/"
 # armhf: pmb#2618
