@@ -357,8 +357,6 @@ NF_TABLES_NETDEV = "y"  # Netavark (podman)
 ["category:containers".">=0.0.0"."x86 x86_64"]
 HUGETLB_PAGE = "y"
 CGROUP_HUGETLB = "y"  # Optional section
-["category:containers"."<6.1_rc1"."all"]
-MEMCG_SWAP = "y"
 ["category:containers".">=6.9"."all"]
 IP6_NF_FILTER = "m" # Needed for docker
 
@@ -478,7 +476,7 @@ EFI_MIXED = "y"
 ["category:uefi".">=0.0.0"."aarch64 armv7"]
 EFI_GENERIC_STUB = "y"
 EFI_PARAMS_FROM_FDT = "y"
-["category:uefi".">=6.1.0"."aarch64 riscv64"]
+["category:uefi".">=0.0.0"."aarch64 riscv64"]
 # Required EFI booting compressed kernels on this arch
 EFI_ZBOOT = "y"
 # Devices that used to run windows may still want to access
@@ -699,14 +697,12 @@ CFI_PERMISSIVE = "n"
 ["category:hardening".">=6.10.0 <6.18_rc1"."armv7"]
 CFI_CLANG = "y"
 CFI_PERMISSIVE = "n"
-["category:hardening".">=6.1.0 <6.18_rc1"."x86_64"]
+["category:hardening"."<6.18_rc1"."x86_64"]
 CFI_CLANG = "y"
 CFI_PERMISSIVE = "n"
 ["category:hardening"."<6.18_rc1"."aarch64"]
 CFI_CLANG = "y"
 CFI_PERMISSIVE = "n"
-["category:hardening"."<6.1_rc1"."aarch64"]
-LTO_CLANG_THIN = "y" # Required for CFI pre-6.1
 ["category:hardening".">=6.12.0"."x86_64 aarch64 armv7"]
 CFI_ICALL_NORMALIZE_INTEGERS = "y" # Required for CFI with Rust
 
@@ -720,7 +716,7 @@ SHADOW_CALL_STACK = "y"
 # riscv64 and armv7 do not set SanitizerSet::KCFI, so we cannot use them with
 # our current CFI setup. loongarch64 is an exception because it doesn't have
 # CFI support at all.
-["category:rust".">=6.1.0"."x86_64"]
+["category:rust".">=0.0.0"."x86_64"]
 RUST = "y"
 ["category:rust".">=6.8.0"."loongarch64"]
 RUST = "y"
